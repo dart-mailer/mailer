@@ -46,10 +46,11 @@ abstract class Header extends _MimeOutput {
     int len = 2; //2 = _$commaSpace
     var second = false;
     for (final address in addresses) {
-      final name = address.sanitizedName, mAddr = _safeHeaderAddress(address);
+      final sanitizedName = address.sanitizedName, mAddr = _safeHeaderAddress(address);
+      final rawName = sanitizedName == sanitizeName(address.name) ? address.name : sanitizedName;
       var addrLen = mAddr.length;
-      if (name != null) {
-        addrLen += name.length + 3;
+      if (sanitizedName != null && sanitizedName.isNotEmpty) {
+        addrLen += sanitizedName.length + 3;
       } //not accurate but good enough
 
       if (second) {
@@ -63,14 +64,14 @@ abstract class Header extends _MimeOutput {
         second = true;
       }
 
-      if (name == null) {
+      if (sanitizedName == null || sanitizedName.isEmpty) {
         buffer.write(mAddr);
       } else {
-        if (_shouldUseBase64(name, renderContext)) {
-          buffer.write(_encodeBase64(name));
+        if (_shouldUseBase64(sanitizedName, renderContext)) {
+          buffer.write(_encodeBase64(rawName!));
           buffer.write(' <$mAddr>');
         } else {
-          buffer.write('$name <$mAddr>');
+          buffer.write('$sanitizedName <$mAddr>');
         }
       }
 
@@ -165,12 +166,38 @@ class AddressListHeader extends Header {
 
 final _foldingWhitespace = RegExp(r'\r\n(?=[ \t])');
 final _invalidAddressChar = RegExp(r'[\x00-\x08\x0A-\x1F\x7F]');
+final _unsafeUnquotedHeaderAddr = RegExp(r'[<>"]');
+
+// Quoting in an addr-spec is only valid for a complete local-part at the start
+// (after optional leading whitespace). Reject `<`, `>` or `"` anywhere else,
+// unclosed quotes, and trailing backslashes before the closing `>`.
+bool _isSafeAngleAddrSpec(String value) {
+  if (value.endsWith(r'\')) return false;
+  final trimmed = value.trimLeft();
+  if (!trimmed.startsWith('"')) {
+    return !_unsafeUnquotedHeaderAddr.hasMatch(trimmed);
+  }
+  for (var i = 1; i < trimmed.length; i++) {
+    if (trimmed[i] == r'\') {
+      i++;
+      if (i >= trimmed.length) return false;
+    } else if (trimmed[i] == '"') {
+      final suffix = trimmed.substring(i + 1).trimLeft();
+      return (suffix.isEmpty || suffix.startsWith('@')) &&
+          !_unsafeUnquotedHeaderAddr.hasMatch(suffix);
+    }
+  }
+  return false;
+}
 
 // Header folding is legal only at CRLF followed by whitespace. Unfold it
 // before output, retaining legal HT in CFWS and rejecting all other controls.
 String _safeHeaderAddress(Address address) {
   final value = address.encodedAddress.replaceAll(_foldingWhitespace, '');
   if (_invalidAddressChar.hasMatch(value)) {
+    throw InvalidHeaderException('Invalid address in header');
+  }
+  if ((address.sanitizedName ?? '').isNotEmpty && !_isSafeAngleAddrSpec(value)) {
     throw InvalidHeaderException('Invalid address in header');
   }
   return value;
