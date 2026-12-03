@@ -460,6 +460,20 @@ void main() {
         ..additionalHeaders['x-original\r\nx-injected'] = 'yes';
       expect(codes(message()..attachments.add(attachment)), contains('INVALID_HEADER'));
     });
+
+    test('rejects angle-bracket breakout with display name in headers', () {
+      expect(
+          codes(message()
+            ..headers['reply-to'] = const Address('evil@example.com>, <victim@example.com', 'Bob')),
+          contains('INVALID_HEADER'));
+    });
+
+    test('rejects control character before unpaired low surrogate in default validator', () {
+      final m = message()
+        ..envelopeTos = ['recipient@example.com']
+        ..recipients = ['a\n\uDC00@example.com'];
+      expect(codes(m), containsAll(['TO_ADDRESS', 'INVALID_HEADER']));
+    });
   });
 
   group('Validator comparison', () {

@@ -1,3 +1,14 @@
+## 7.3.1
+* Security / Hardening:
+  - Quote display names containing any RFC 5322 special character (`< > ( ) [ ] : ; @ \ , . "`),
+    preventing header confusion when a display name contains an address or group syntax (#282).
+    Thanks https://github.com/amalsaidov for reporting and providing the initial fix.
+  - Do not include surrounding quotes or backslash escapes inside RFC 2047 base64-encoded display names.
+  - Reject unquoted `<`, `>`, `"` or trailing `\` in header addresses when wrapped in `<...>` with a display name.
+  - Fix `isPrintableRegExp` accepting control characters (such as CR/LF) before unpaired UTF-16 low surrogates,
+    which could bypass header base64 encoding when `SMTPUTF8` is active.
+* Omit empty display names (`''`) when rendering address headers.
+
 ## 7.3.0
 * Only use SMTPUTF8 if the message requires it, i.e. an address has a non-ASCII local part (#279).
   Previously SMTPUTF8 was used whenever the server offered it, and headers were sent as raw UTF-8.

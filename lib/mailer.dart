@@ -1,4 +1,4 @@
-export 'src/core/address.dart';
+export 'src/core/address.dart' hide sanitizeName;
 export 'src/core/address_validator.dart';
 export 'src/core/attachment.dart';
 export 'src/core/message.dart';

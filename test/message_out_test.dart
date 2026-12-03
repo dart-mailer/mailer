@@ -93,8 +93,11 @@ void main() {
       ..recipients.add('recipient@example.com')
       ..text = 'hello';
 
-    Future<String> render(Message message) async => utf8.decode(
-        await MimeMessage(message).data(capabilitiesForTesting()).expand((part) => part).toList());
+    Future<String> render(Message message, {bool smtpUtf8 = false}) async =>
+        utf8.decode(await MimeMessage(message)
+            .data(capabilitiesForTesting(smtpUtf8: smtpUtf8))
+            .expand((part) => part)
+            .toList());
 
     test('address header with CRLF is rejected', () {
       final m = message()..headers['reply-to'] = const Address('a@example.com\r\nx-injected: yes');
@@ -110,6 +113,66 @@ void main() {
       final m = message()
         ..attachments.add(StringAttachment('x', fileName: r'a\"; x-injected="yes'));
       expect(await render(m), contains(r'filename="a\\\"; x-injected=\"yes"'));
+    });
+
+    test('ASCII display names with specials are quoted when rendered', () async {
+      final spoofed = message()
+        ..from = const Address('real@example.com', 'Acme <billing@acme.com>');
+      expect(await render(spoofed),
+          contains('from: "Acme <billing@acme.com>" <real@example.com>\r\n'));
+
+      final titled = message()..from = const Address('smith@example.com', 'Dr. Smith');
+      expect(await render(titled), contains('from: "Dr. Smith" <smith@example.com>\r\n'));
+    });
+
+    test('non-ASCII display name with specials encodes without quotes in base64', () async {
+      const displayName = 'Dr. Müller (Société "X")';
+      final m = message()..from = const Address('sender@example.com', displayName);
+
+      final renderedAscii = await render(m, smtpUtf8: false);
+      final expectedBase64 = base64.encode(utf8.encode(displayName));
+      expect(renderedAscii, contains('from: =?utf-8?B?$expectedBase64?= <sender@example.com>\r\n'));
+
+      final renderedUtf8 = await render(m, smtpUtf8: true);
+      expect(renderedUtf8,
+          contains(r'from: "Dr. Müller (Société \"X\")" <sender@example.com>' '\r\n'));
+    });
+
+    test('empty display name is omitted when rendering', () async {
+      final m = message()..from = const Address('bob@example.com', '');
+      expect(await render(m), contains('from: bob@example.com\r\n'));
+    });
+
+    for (final bad in [
+      'evil@example.com>, <victim@example.com',
+      'evil@example.com"> , <"victim@example.com',
+      '<bob@example.com>',
+      '"unclosed@example.com',
+      r'bob@example.com\',
+    ]) {
+      test('rejects angle-bracket breakout with display name: ${jsonEncode(bad)}', () {
+        final m = message()..headers['reply-to'] = Address(bad, 'Bob');
+        expect(() => MimeMessage(m), throwsA(isA<InvalidHeaderException>()));
+      });
+    }
+
+    test('allows valid quoted local-part and CFWS with display name, and nameless angle-addr',
+        () async {
+      final m = message()
+        ..headers['reply-to'] = const Address('"quoted>name"@example.com', 'Bob')
+        ..headers['sender'] = const Address('bob@example.com (Support)', 'Bob')
+        ..headers['message-id'] = '<id@example.com>';
+      final rendered = await render(m);
+      expect(rendered, contains('reply-to: Bob <"quoted>name"@example.com>\r\n'));
+      expect(rendered, contains('sender: Bob <bob@example.com (Support)>\r\n'));
+      expect(rendered, contains('message-id: <id@example.com>\r\n'));
+    });
+
+    test('control character before unpaired low surrogate forces base64 encoding', () async {
+      final m = message()..subject = 'hello\n\uDC00x-injected: yes';
+      final rendered = await render(m, smtpUtf8: true);
+      expect(rendered, contains('subject: =?utf-8?B?'));
+      expect(rendered, isNot(contains('\nx-injected:')));
     });
   });
 }
