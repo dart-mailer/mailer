@@ -1,7 +1,9 @@
 import 'package:punycoder/punycoder.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
-final _quotableNameRegExp = RegExp(r'[",]');
+// RFC 5322 specials (except '.', tolerated in obs-phrase) that must not appear
+// unquoted in a display name.
+final _quotableNameRegExp = RegExp(r'[",<>()\[\]:;@\\]');
 
 class Address {
   final String? name;
@@ -15,7 +17,7 @@ class Address {
   String? get sanitizedName {
     if (name == null) return null;
 
-    // Quote the name if it contains a comma or a quote.
+    // Quote the name if it contains a comma, quote or other RFC 5322 special.
     if (name!.contains(_quotableNameRegExp)) {
       return '"${name!.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
     }

@@ -71,5 +71,11 @@ void main() {
     expect('"Smith, Bob"', Address('x@x.com', 'Smith, Bob').sanitizedName);
     expect(r'"Robert \"Bob\" Smith"', Address('x@x.com', r'Robert "Bob" Smith').sanitizedName);
     expect(r'"Smith, Bob\\"', Address('x@x.com', r'Smith, Bob\').sanitizedName);
+    // Other RFC 5322 specials must be quoted too, otherwise the display name
+    // can be parsed as a separate address.
+    expect('"Acme <billing@acme.com>"', Address('x@x.com', 'Acme <billing@acme.com>').sanitizedName);
+    expect('"Team: Ops;"', Address('x@x.com', 'Team: Ops;').sanitizedName);
+    expect('"Bob (work)"', Address('x@x.com', 'Bob (work)').sanitizedName);
+    expect(r'"a\\b"', Address('x@x.com', r'a\b').sanitizedName);
   });
 }
