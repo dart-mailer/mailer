@@ -65,12 +65,13 @@ void main() {
       late MockSmtpServer server;
 
       Future<SendReport> sendWith(Attachment attachment) => send(
-          Message()
-            ..from = 'sender@example.com'
-            ..recipients.add('recipient@example.com')
-            ..text = 'hello'
-            ..attachments.add(attachment),
-          SmtpServer('localhost', port: server.port, allowInsecure: true));
+        Message()
+          ..from = 'sender@example.com'
+          ..recipients.add('recipient@example.com')
+          ..text = 'hello'
+          ..attachments.add(attachment),
+        SmtpServer('localhost', port: server.port, allowInsecure: true),
+      );
 
       setUp(() async {
         server = MockSmtpServer()..advertiseChunking = chunking;
@@ -80,8 +81,10 @@ void main() {
       tearDown(() => server.stop());
 
       test('a missing file is an error and the message is not sent', () async {
-        await expectLater(sendWith(FileAttachment(File('test/does_not_exist.pdf'))),
-            throwsA(isA<FileSystemException>()));
+        await expectLater(
+          sendWith(FileAttachment(File('test/does_not_exist.pdf'))),
+          throwsA(isA<FileSystemException>()),
+        );
         await Future<void>.delayed(const Duration(milliseconds: 50));
         expect(server.serverLog, isNot(contains('.')));
         expect(server.serverLog, isNot(contains('BDAT 0 LAST')));
@@ -93,8 +96,10 @@ void main() {
           throw const FormatException('broken source');
         }
 
-        await expectLater(sendWith(StreamAttachment(failing(), 'application/octet-stream')),
-            throwsA(isA<FormatException>()));
+        await expectLater(
+          sendWith(StreamAttachment(failing(), 'application/octet-stream')),
+          throwsA(isA<FormatException>()),
+        );
         await Future<void>.delayed(const Duration(milliseconds: 50));
         expect(server.serverLog, isNot(contains('.')));
         expect(server.serverLog, isNot(contains('BDAT 0 LAST')));
@@ -111,8 +116,9 @@ void main() {
       }
     }
 
-    final output =
-        Base64ContentEncoder().encode(source()).transform(BufferingStreamTransformer(65536));
+    final output = Base64ContentEncoder()
+        .encode(source())
+        .transform(BufferingStreamTransformer(65536));
     final subscription = output.listen(null);
     subscription.onData((_) => subscription.pause());
     await Future<void>.delayed(const Duration(milliseconds: 100));

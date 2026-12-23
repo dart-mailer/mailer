@@ -153,8 +153,12 @@ class AttachmentPart extends Part {
     final filename = _attachment.fileName;
 
     _header.add(TextHeader('content-type', contentType));
-    _header.add(DynamicHeader(
-        'content-transfer-encoding', (info) => info.capabilities.binaryMime ? 'binary' : 'base64'));
+    _header.add(
+      DynamicHeader(
+        'content-transfer-encoding',
+        (info) => info.capabilities.binaryMime ? 'binary' : 'base64',
+      ),
+    );
 
     if ((_attachment.cid ?? '').isNotEmpty) {
       var cid = _attachment.cid!;
@@ -189,8 +193,12 @@ class TextPart extends Part {
   TextPart(String? text, TextType textType, Iterable<Header> header) {
     _header.addAll(header);
     _header.add(TextHeader('content-type', 'text/${textType.name}; charset=utf-8'));
-    _header.add(DynamicHeader(
-        'content-transfer-encoding', (info) => info.capabilities.binaryMime ? 'binary' : 'base64'));
+    _header.add(
+      DynamicHeader(
+        'content-transfer-encoding',
+        (info) => info.capabilities.binaryMime ? 'binary' : 'base64',
+      ),
+    );
 
     _text = text ?? '';
   }

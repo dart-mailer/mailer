@@ -24,7 +24,7 @@ class MimeMessage {
       envelopeTos = [
         ..._message.recipientsAsAddresses,
         ..._message.ccsAsAddresses,
-        ..._message.bccsAsAddresses
+        ..._message.bccsAsAddresses,
       ].map((a) => a.mailAddress);
     }
     return envelopeTos.map((a) => a == null ? null : Address(a).encodedAddress);
@@ -44,13 +44,18 @@ class MimeMessage {
   /// SMTPUTF8 must only be used if necessary, as the message is bounced as
   /// soon as one server on the route doesn't support it.
   bool get requiresSmtpUtf8 {
-    final headerAddresses = _headers.expand((header) {
-      if (header is AddressHeader) return [header._address];
-      if (header is AddressListHeader) return header._addresses;
-      return const <Address>[];
-    }).map((a) => a.encodedAddress);
-    return [envelopeFrom, ...envelopeTos.whereType<String>(), ...headerAddresses]
-        .any(_nonAscii.hasMatch);
+    final headerAddresses = _headers
+        .expand((header) {
+          if (header is AddressHeader) return [header._address];
+          if (header is AddressListHeader) return header._addresses;
+          return const <Address>[];
+        })
+        .map((a) => a.encodedAddress);
+    return [
+      envelopeFrom,
+      ...envelopeTos.whereType<String>(),
+      ...headerAddresses,
+    ].any(_nonAscii.hasMatch);
   }
 
   Stream<List<int>> data(Capabilities capabilities) =>

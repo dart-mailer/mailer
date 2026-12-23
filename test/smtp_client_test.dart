@@ -10,10 +10,11 @@ import 'package:mailer/src/smtp/connection.dart';
 import 'package:mailer/src/smtp/smtp_client.dart' as client;
 import 'package:test/test.dart';
 
-Message _message() => Message()
-  ..from = 'sender@example.com'
-  ..recipients.add('recipient@example.com')
-  ..text = 'hello';
+Message _message() =>
+    Message()
+      ..from = 'sender@example.com'
+      ..recipients.add('recipient@example.com')
+      ..text = 'hello';
 
 /// Records commands instead of sending them.
 class _RecordingConnection extends Connection {
@@ -24,10 +25,12 @@ class _RecordingConnection extends Connection {
   }
 
   @override
-  Future<ServerResponse?> send(String command,
-      {List<String>? acceptedRespCodes = const ['2'],
-      bool waitForResponse = true,
-      bool private = false}) async {
+  Future<ServerResponse?> send(
+    String command, {
+    List<String>? acceptedRespCodes = const ['2'],
+    bool waitForResponse = true,
+    bool private = false,
+  }) async {
     commands.add(command);
     return ServerResponse('250', ['OK']);
   }
@@ -37,9 +40,10 @@ class _RecordingConnection extends Connection {
 }
 
 /// SO_LINGER with a timeout of 0: closing the socket resets the connection.
-RawSocketOption get _lingerZero => Platform.isMacOS
-    ? RawSocketOption(0xffff, 0x80, Uint8List.fromList([1, 0, 0, 0, 0, 0, 0, 0]))
-    : RawSocketOption(1, 13, Uint8List.fromList([1, 0, 0, 0, 0, 0, 0, 0]));
+RawSocketOption get _lingerZero =>
+    Platform.isMacOS
+        ? RawSocketOption(0xffff, 0x80, Uint8List.fromList([1, 0, 0, 0, 0, 0, 0, 0]))
+        : RawSocketOption(1, 13, Uint8List.fromList([1, 0, 0, 0, 0, 0, 0, 0]));
 
 /// A loopback smtp server which answers every received line with [respond].
 class _ScriptedServer {
@@ -50,11 +54,18 @@ class _ScriptedServer {
 
   SmtpServer get config => configWith();
 
-  SmtpServer configWith({String? username, String? password}) => SmtpServer('127.0.0.1',
-      port: _listener.port, allowInsecure: true, username: username, password: password);
+  SmtpServer configWith({String? username, String? password}) => SmtpServer(
+    '127.0.0.1',
+    port: _listener.port,
+    allowInsecure: true,
+    username: username,
+    password: password,
+  );
 
-  Future<void> start(void Function(Socket peer, String line, int connection) respond,
-      {bool greeting = true}) async {
+  Future<void> start(
+    void Function(Socket peer, String line, int connection) respond, {
+    bool greeting = true,
+  }) async {
     _listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     _listener.listen((peer) {
       _peers.add(peer);
@@ -99,9 +110,15 @@ void main() {
       test('AUTH $mechanism: rejected credentials', () async {
         await start(mechanism, result: '535 bad credentials');
         await expectLater(
-            checkCredentials(server.configWith(username: 'user', password: 'wrong')),
-            throwsA(isA<SmtpClientAuthenticationException>()
-                .having((e) => e.message, 'message', contains('535'))));
+          checkCredentials(server.configWith(username: 'user', password: 'wrong')),
+          throwsA(
+            isA<SmtpClientAuthenticationException>().having(
+              (e) => e.message,
+              'message',
+              contains('535'),
+            ),
+          ),
+        );
       });
 
       for (final password in ['secret', 'pässword', 'пароль', '🔑']) {
@@ -138,7 +155,7 @@ void main() {
         'chunking',
         'BINARYMIME',
         'AUTH PLAIN',
-        'AUTH LOGIN  XOAUTH2'
+        'AUTH LOGIN  XOAUTH2',
       ]);
       expect(capabilities.startTls, isTrue);
       expect(capabilities.chunking, isTrue);
@@ -157,16 +174,18 @@ void main() {
       'recipients': (m) => m.recipients.add(attack),
       'ccRecipients': (m) => m.ccRecipients.add(attack),
       'bccRecipients': (m) => m.bccRecipients.add(attack),
-      'bccRecipients (CRLF)': (m) =>
-          m.bccRecipients.add('victim@example.com>\r\nRCPT TO:<attacker@example.net'),
+      'bccRecipients (CRLF)':
+          (m) => m.bccRecipients.add('victim@example.com>\r\nRCPT TO:<attacker@example.net'),
     };
     for (final entry in setters.entries) {
       test('unsafe ${entry.key} is rejected before any command is sent', () async {
         final message = _message();
         entry.value(message);
         final connection = _RecordingConnection();
-        await expectLater(client.sendSingleMessage(message, connection, null),
-            throwsA(isA<SmtpClientCommunicationException>()));
+        await expectLater(
+          client.sendSingleMessage(message, connection, null),
+          throwsA(isA<SmtpClientCommunicationException>()),
+        );
         expect(connection.commands, isEmpty);
       });
     }
@@ -178,9 +197,10 @@ void main() {
       'user@example.com.',
     ]) {
       test('$address is sent unchanged', () async {
-        final message = _message()
-          ..envelopeFrom = address
-          ..envelopeTos = [address];
+        final message =
+            _message()
+              ..envelopeFrom = address
+              ..envelopeTos = [address];
         final connection = _RecordingConnection();
         await client.sendSingleMessage(message, connection, null);
         expect(connection.commands.take(2), ['MAIL FROM:<$address>', 'RCPT TO:<$address>']);
@@ -197,8 +217,10 @@ void main() {
     test('empty envelopeTos entry is rejected', () async {
       final message = _message()..envelopeTos = [''];
       final connection = _RecordingConnection();
-      await expectLater(client.sendSingleMessage(message, connection, null),
-          throwsA(isA<SmtpClientCommunicationException>()));
+      await expectLater(
+        client.sendSingleMessage(message, connection, null),
+        throwsA(isA<SmtpClientCommunicationException>()),
+      );
       expect(connection.commands, isEmpty);
     });
   });
@@ -222,8 +244,9 @@ void main() {
     test('command with CRLF is rejected before it is written', () async {
       await start((peer, _) => peer.write('250 OK\r\n'));
       await expectLater(
-          connection.send('RCPT TO:<victim@example.com>\r\nRCPT TO:<attacker@example.net>'),
-          throwsA(isA<SmtpClientCommunicationException>()));
+        connection.send('RCPT TO:<victim@example.com>\r\nRCPT TO:<attacker@example.net>'),
+        throwsA(isA<SmtpClientCommunicationException>()),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(server.commands, isEmpty);
     });
@@ -231,21 +254,31 @@ void main() {
     test('private command is hidden in errors, server response is not', () async {
       await start((peer, _) => peer.write('535 rejected\r\n'));
       await expectLater(
-          connection.send('c2Vuc2l0aXZl', acceptedRespCodes: ['334'], private: true),
-          throwsA(isA<SmtpClientCommunicationException>().having((e) => e.toString(), 'message',
-              allOf(isNot(contains('c2Vuc2l0aXZl')), contains('535 rejected')))));
+        connection.send('c2Vuc2l0aXZl', acceptedRespCodes: ['334'], private: true),
+        throwsA(
+          isA<SmtpClientCommunicationException>().having(
+            (e) => e.toString(),
+            'message',
+            allOf(isNot(contains('c2Vuc2l0aXZl')), contains('535 rejected')),
+          ),
+        ),
+      );
     });
 
     test('number of continuation lines is limited', () async {
       await start((peer, _) => peer.write('${'250-continue\r\n' * 100}250 done\r\n'));
       await expectLater(
-          connection.send('EHLO local'), throwsA(isA<SmtpClientCommunicationException>()));
+        connection.send('EHLO local'),
+        throwsA(isA<SmtpClientCommunicationException>()),
+      );
     });
 
     test('line length is limited', () async {
       await start((peer, _) => peer.write('250 ${'x' * 9000}\r\n'));
       await expectLater(
-          connection.send('EHLO local'), throwsA(isA<SmtpClientCommunicationException>()));
+        connection.send('EHLO local'),
+        throwsA(isA<SmtpClientCommunicationException>()),
+      );
     });
 
     test('timeout applies to the whole response', () async {
@@ -315,9 +348,15 @@ void main() {
     test('a reset does not hide the response of the server', () async {
       await startResetting('MAIL', '552 too big\r\n');
       await expectLater(
-          send(_message(), server.config),
-          throwsA(isA<SmtpClientCommunicationException>()
-              .having((e) => e.message, 'message', contains('552 too big'))));
+        send(_message(), server.config),
+        throwsA(
+          isA<SmtpClientCommunicationException>().having(
+            (e) => e.message,
+            'message',
+            contains('552 too big'),
+          ),
+        ),
+      );
     });
 
     test('QUIT is sent after a rejected command', () async {
@@ -327,7 +366,9 @@ void main() {
         if (line.startsWith('MAIL')) peer.write('550 rejected\r\n');
       });
       await expectLater(
-          send(_message(), server.config), throwsA(isA<SmtpClientCommunicationException>()));
+        send(_message(), server.config),
+        throwsA(isA<SmtpClientCommunicationException>()),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(server.commands.last, 'QUIT');
     });
@@ -359,7 +400,9 @@ void main() {
     test('applies to the TLS handshake (ssl)', () async {
       final config = await start((peer) => peer.listen((_) {}), ssl: true);
       await expectLater(
-          send(_message(), config, timeout: timeout), throwsA(isA<TimeoutException>()));
+        send(_message(), config, timeout: timeout),
+        throwsA(isA<TimeoutException>()),
+      );
     }, timeout: const Timeout(Duration(seconds: 5)));
 
     test('applies to the TLS handshake (STARTTLS)', () async {
@@ -372,7 +415,9 @@ void main() {
         });
       });
       await expectLater(
-          send(_message(), config, timeout: timeout), throwsA(isA<TimeoutException>()));
+        send(_message(), config, timeout: timeout),
+        throwsA(isA<TimeoutException>()),
+      );
     }, timeout: const Timeout(Duration(seconds: 5)));
 
     for (final chunking in [false, true]) {
@@ -393,10 +438,12 @@ void main() {
           }, onError: (_) {});
         });
         // More than the socket buffers can hold.
-        final message = _message()
-          ..attachments.add(StreamAttachment(Stream.value(Uint8List(20000000)), 'a/b'));
+        final message =
+            _message()..attachments.add(StreamAttachment(Stream.value(Uint8List(20000000)), 'a/b'));
         await expectLater(
-            send(message, config, timeout: timeout), throwsA(isA<TimeoutException>()));
+          send(message, config, timeout: timeout),
+          throwsA(isA<TimeoutException>()),
+        );
       }, timeout: const Timeout(Duration(seconds: 10)));
     }
   });
@@ -407,8 +454,8 @@ void main() {
       await server.start((_, _, _) {});
       final connection = PersistentConnection(server.config);
       try {
-        final message = _message()
-          ..bccRecipients.add('victim@example.com>\r\nRCPT TO:<attacker@example.net');
+        final message =
+            _message()..bccRecipients.add('victim@example.com>\r\nRCPT TO:<attacker@example.net');
         await expectLater(connection.send(message), throwsA(isA<SmtpMessageValidationException>()));
         expect(server.connections, 0);
       } finally {
@@ -433,9 +480,15 @@ void main() {
       final connection = PersistentConnection(server.config);
       try {
         await expectLater(
-            connection.send(_message()),
-            throwsA(isA<SmtpClientCommunicationException>()
-                .having((e) => e.toString(), 'message', contains('original failure'))));
+          connection.send(_message()),
+          throwsA(
+            isA<SmtpClientCommunicationException>().having(
+              (e) => e.toString(),
+              'message',
+              contains('original failure'),
+            ),
+          ),
+        );
         await connection.send(_message());
         expect(server.connections, 2);
       } finally {

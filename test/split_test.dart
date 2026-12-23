@@ -38,7 +38,9 @@ final List<_TestCase> _testCases = [
 void main() {
   var i = 0;
   for (var tc in _testCases) {
-    test('Split on utf8-borders (${i++})',
-        () async => expect(split(tc.testString, tc.splitAt), tc.splitStrings));
+    test(
+      'Split on utf8-borders (${i++})',
+      () async => expect(split(tc.testString, tc.splitAt), tc.splitStrings),
+    );
   }
 }

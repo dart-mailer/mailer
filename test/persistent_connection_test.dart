@@ -16,12 +16,13 @@ void main() {
   final closed = <Socket>{};
   var accepted = 0;
 
-  Message message() => Message()
-    ..from = 'sender@example.com'
-    ..recipients.add('recipient@example.com')
-    ..text = 'hello'
-    // Can only be read once.
-    ..attachments.add(StreamAttachment(Stream.value([1, 2, 3]), 'a/b'));
+  Message message() =>
+      Message()
+        ..from = 'sender@example.com'
+        ..recipients.add('recipient@example.com')
+        ..text = 'hello'
+        // Can only be read once.
+        ..attachments.add(StreamAttachment(Stream.value([1, 2, 3]), 'a/b'));
 
   /// [respond] can replace the default answers.
   Future<void> start([_Respond? respond]) async {
@@ -56,8 +57,9 @@ void main() {
       }, onError: (_) {});
     });
     connection = PersistentConnection(
-        SmtpServer('127.0.0.1', port: listener.port, allowInsecure: true),
-        timeout: const Duration(milliseconds: 500));
+      SmtpServer('127.0.0.1', port: listener.port, allowInsecure: true),
+      timeout: const Duration(milliseconds: 500),
+    );
   }
 
   Future<void> pause() => Future<void>.delayed(const Duration(milliseconds: 50));
@@ -119,15 +121,23 @@ void main() {
     await start((line, _, message) => message == 2 && line.startsWith('MAIL') ? '550 no' : '');
     await connection.send(message());
     await expectLater(
-        connection.send(message()),
-        throwsA(isA<SmtpClientCommunicationException>()
-            .having((e) => e.responseCode, 'responseCode', '550')));
+      connection.send(message()),
+      throwsA(
+        isA<SmtpClientCommunicationException>().having(
+          (e) => e.responseCode,
+          'responseCode',
+          '550',
+        ),
+      ),
+    );
     expect(peers, hasLength(1));
   });
 
   test('only reconnects once', () async {
-    await start((line, connection, message) =>
-        line.startsWith('MAIL') && (connection > 1 || message == 2) ? 'close' : '');
+    await start(
+      (line, connection, message) =>
+          line.startsWith('MAIL') && (connection > 1 || message == 2) ? 'close' : '',
+    );
     await connection.send(message());
     await expectLater(connection.send(message()), throwsA(anything));
     expect(peers, hasLength(2));

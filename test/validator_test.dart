@@ -310,18 +310,20 @@ void main() {
 
   group('Message Validation', () {
     test('uses default validator by default', () {
-      final message = Message()
-        ..from = 'test@example.com'
-        ..recipients.add('valid@example.com');
+      final message =
+          Message()
+            ..from = 'test@example.com'
+            ..recipients.add('valid@example.com');
 
       final problems = validate(message);
       expect(problems, isEmpty);
     });
 
     test('uses custom validator', () {
-      final message = Message()
-        ..from = 'test@example.com'
-        ..recipients.add('invalid-for-strict');
+      final message =
+          Message()
+            ..from = 'test@example.com'
+            ..recipients.add('invalid-for-strict');
 
       message.validator = const StrictAddressValidator();
 
@@ -331,9 +333,10 @@ void main() {
     });
 
     test('allows permissive validator', () {
-      final message = Message()
-        ..from = 'test@example.com'
-        ..recipients.add('anything-goes');
+      final message =
+          Message()
+            ..from = 'test@example.com'
+            ..recipients.add('anything-goes');
 
       message.validator = const PermissiveAddressValidator();
 
@@ -343,10 +346,11 @@ void main() {
   });
 
   group('Injection', () {
-    Message message() => Message()
-      ..from = 'sender@example.com'
-      ..recipients.add('recipient@example.com')
-      ..text = 'hello';
+    Message message() =>
+        Message()
+          ..from = 'sender@example.com'
+          ..recipients.add('recipient@example.com')
+          ..text = 'hello';
 
     List<String> codes(Message message) => validate(message).map((p) => p.code).toList();
 
@@ -376,17 +380,19 @@ void main() {
     }
 
     test('ignores bcc addresses if envelopeTos is set', () {
-      final m = message()
-        ..validator = const StrictAddressValidator()
-        ..envelopeTos = ['recipient@example.com']
-        ..bccRecipients.add('invalid-bcc');
+      final m =
+          message()
+            ..validator = const StrictAddressValidator()
+            ..envelopeTos = ['recipient@example.com']
+            ..bccRecipients.add('invalid-bcc');
       expect(validate(m), isEmpty);
     });
 
     test('allows null reverse-path if the validator accepts it', () {
-      final m = message()
-        ..validator = const _AcceptAllValidator()
-        ..envelopeFrom = '';
+      final m =
+          message()
+            ..validator = const _AcceptAllValidator()
+            ..envelopeFrom = '';
       expect(validate(m), isEmpty);
       m.envelopeTos = [''];
       expect(codes(m), contains('ENV_TO_EMPTY'));
@@ -394,9 +400,10 @@ void main() {
 
     test('rejects SMTP commands inside of comments', () {
       const address = 'victim(comment\r\nNOOP\r\n)@example.com';
-      final m = message()
-        ..validator = const StrictAddressValidator()
-        ..from = const Address(address);
+      final m =
+          message()
+            ..validator = const StrictAddressValidator()
+            ..from = const Address(address);
       expect(codes(m), containsAll(['ENV_FROM', 'INVALID_HEADER']));
       m.envelopeFrom = 'sender@example.com';
       expect(codes(m), contains('INVALID_HEADER'));
@@ -409,29 +416,32 @@ void main() {
     ]) {
       final name = jsonEncode(address);
       test('allows CFWS in header addresses with explicit envelope: $name', () {
-        final m = Message()
-          ..validator = const StrictAddressValidator()
-          ..from = Address(address)
-          ..recipients.add(Address(address))
-          ..ccRecipients.add(Address(address))
-          ..envelopeFrom = 'sender@example.com'
-          ..envelopeTos = ['recipient@example.com'];
+        final m =
+            Message()
+              ..validator = const StrictAddressValidator()
+              ..from = Address(address)
+              ..recipients.add(Address(address))
+              ..ccRecipients.add(Address(address))
+              ..envelopeFrom = 'sender@example.com'
+              ..envelopeTos = ['recipient@example.com'];
         expect(validate(m), isEmpty);
       });
 
       test('rejects CFWS in envelope addresses: $name', () {
-        final m = Message()
-          ..validator = const StrictAddressValidator()
-          ..from = Address(address)
-          ..recipients.add(Address(address))
-          ..ccRecipients.add(Address(address))
-          ..bccRecipients.add(Address(address));
+        final m =
+            Message()
+              ..validator = const StrictAddressValidator()
+              ..from = Address(address)
+              ..recipients.add(Address(address))
+              ..ccRecipients.add(Address(address))
+              ..bccRecipients.add(Address(address));
         expect(codes(m), containsAll(['ENV_FROM', 'TO_ADDRESS', 'CC_ADDRESS', 'BCC_ADDRESS']));
 
-        final explicit = message()
-          ..validator = const StrictAddressValidator()
-          ..envelopeFrom = address
-          ..envelopeTos = [address];
+        final explicit =
+            message()
+              ..validator = const StrictAddressValidator()
+              ..envelopeFrom = address
+              ..envelopeTos = [address];
         expect(codes(explicit), containsAll(['ENV_FROM', 'ENV_TO']));
       });
     }
@@ -443,24 +453,31 @@ void main() {
     ]) {
       test('rejects control characters in address headers: ${jsonEncode(address)}', () {
         expect(
-            codes(message()..headers['reply-to'] = Address(address)), contains('INVALID_HEADER'));
+          codes(message()..headers['reply-to'] = Address(address)),
+          contains('INVALID_HEADER'),
+        );
       });
     }
 
     test('checks the encoded address of address headers', () {
-      expect(codes(message()..headers['reply-to'] = const _UnsafeEncodedAddress()),
-          contains('INVALID_HEADER'));
+      expect(
+        codes(message()..headers['reply-to'] = const _UnsafeEncodedAddress()),
+        contains('INVALID_HEADER'),
+      );
     });
 
     test('rejects line breaks in the subject and in display names', () {
       expect(codes(message()..subject = 'a\nb'), ['INVALID_HEADER']);
-      expect(codes(message()..recipients = [const Address('bob@example.com', 'Bob\nSmith')]),
-          ['INVALID_HEADER']);
+      expect(codes(message()..recipients = [const Address('bob@example.com', 'Bob\nSmith')]), [
+        'INVALID_HEADER',
+      ]);
     });
 
     test('rejects invalid header names', () {
-      expect(codes(message()..headers['x-original\r\nx-injected'] = 'yes'),
-          contains('INVALID_HEADER'));
+      expect(
+        codes(message()..headers['x-original\r\nx-injected'] = 'yes'),
+        contains('INVALID_HEADER'),
+      );
       final attachment = StringAttachment('x')
         ..additionalHeaders['x-original\r\nx-injected'] = 'yes';
       expect(codes(message()..attachments.add(attachment)), contains('INVALID_HEADER'));
@@ -468,15 +485,19 @@ void main() {
 
     test('rejects angle-bracket breakout with display name in headers', () {
       expect(
-          codes(message()
-            ..headers['reply-to'] = const Address('evil@example.com>, <victim@example.com', 'Bob')),
-          contains('INVALID_HEADER'));
+        codes(
+          message()
+            ..headers['reply-to'] = const Address('evil@example.com>, <victim@example.com', 'Bob'),
+        ),
+        contains('INVALID_HEADER'),
+      );
     });
 
     test('rejects control character before unpaired low surrogate in default validator', () {
-      final m = message()
-        ..envelopeTos = ['recipient@example.com']
-        ..recipients = ['a\n\uDC00@example.com'];
+      final m =
+          message()
+            ..envelopeTos = ['recipient@example.com']
+            ..recipients = ['a\n\uDC00@example.com'];
       expect(codes(m), containsAll(['TO_ADDRESS', 'INVALID_HEADER']));
     });
   });
@@ -515,11 +536,7 @@ void main() {
 
     test('PracticalAddressValidator is stricter than StrictAddressValidator', () {
       // These pass Strict but fail Default
-      final strictOnlyAddresses = [
-        '"quoted"@example.com',
-        'user@[192.168.1.1]',
-        'user@localhost',
-      ];
+      final strictOnlyAddresses = ['"quoted"@example.com', 'user@[192.168.1.1]', 'user@localhost'];
 
       for (final addr in strictOnlyAddresses) {
         expect(strictV.validate(Address(addr)), isTrue, reason: 'Strict should accept: $addr');
@@ -543,9 +560,10 @@ void main() {
 
   group('Validate Error Codes', () {
     test('invalid recipient returns TO_ADDRESS error', () {
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('invalid-recipient');
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('invalid-recipient');
 
       // Use a strict validator to ensure 'invalid-recipient' is considered invalid
       message.validator = const StrictAddressValidator();
@@ -558,17 +576,21 @@ void main() {
 
     for (final invalid in [null, 5]) {
       test('address $invalid is reported instead of throwing a TypeError', () {
-        Message message() => Message()
-          ..from = 'sender@example.com'
-          ..recipients.add('recipient@example.com');
+        Message message() =>
+            Message()
+              ..from = 'sender@example.com'
+              ..recipients.add('recipient@example.com');
         List<String> codes(Message message) => validate(message).map((p) => p.code).toList();
 
         expect(codes(message()..from = invalid), containsAll(['ENV_FROM', 'FROM_ADDRESS']));
         expect(
-            codes(message()
+          codes(
+            message()
               ..from = invalid
-              ..envelopeFrom = 'sender@example.com'),
-            allOf(contains('FROM_ADDRESS'), isNot(contains('ENV_FROM'))));
+              ..envelopeFrom = 'sender@example.com',
+          ),
+          allOf(contains('FROM_ADDRESS'), isNot(contains('ENV_FROM'))),
+        );
         expect(codes(message()..recipients.add(invalid)), contains('TO_ADDRESS_EMPTY'));
         expect(codes(message()..ccRecipients.add(invalid)), contains('CC_ADDRESS'));
         expect(codes(message()..bccRecipients.add(invalid)), contains('BCC_ADDRESS'));
@@ -578,11 +600,14 @@ void main() {
     test('control characters of rejected values are not logged', () async {
       final records = <LogRecord>[];
       final subscription = Logger.root.onRecord.listen(records.add);
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('a\r\nSEVERE: forged entry');
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('a\r\nSEVERE: forged entry');
       await expectLater(
-          send(message, SmtpServer('localhost')), throwsA(isA<SmtpMessageValidationException>()));
+        send(message, SmtpServer('localhost')),
+        throwsA(isA<SmtpMessageValidationException>()),
+      );
       await subscription.cancel();
       final logged = records.singleWhere((r) => r.level == Level.SEVERE).message;
       expect(logged, contains('forged entry'));

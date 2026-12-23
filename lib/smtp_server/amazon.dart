@@ -7,10 +7,10 @@ import '../smtp_server.dart';
 ///
 /// Region is the AWS region, e.g. 'us-east-1', or 'eu-west-1'.
 SmtpServer amazon(String accessKeyId, String secretKey, String region) => SmtpServer(
-      'email-smtp.$region.amazonaws.com',
-      username: accessKeyId,
-      password: _smtpPassword(secretKey, region),
-    );
+  'email-smtp.$region.amazonaws.com',
+  username: accessKeyId,
+  password: _smtpPassword(secretKey, region),
+);
 
 Uint8List _sign(Uint8List key, String msg) {
   return Uint8List.fromList(Hmac(sha256, key).convert(utf8.encode(msg)).bytes);

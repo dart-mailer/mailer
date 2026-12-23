@@ -31,14 +31,20 @@ class SendReport {
   /// exception instead.
   final List<RejectedRecipient> rejectedRecipients;
 
-  SendReport(this.mail, this.connectionOpened, this.messageSendingStart, this.messageSendingEnd,
-      {this.rejectedRecipients = const []});
+  SendReport(
+    this.mail,
+    this.connectionOpened,
+    this.messageSendingStart,
+    this.messageSendingEnd, {
+    this.rejectedRecipients = const [],
+  });
 
   @override
   String toString() {
-    final rejected = rejectedRecipients.isEmpty
-        ? ''
-        : '\nThe server rejected these recipients:\n${rejectedRecipients.join('\n')}';
+    final rejected =
+        rejectedRecipients.isEmpty
+            ? ''
+            : '\nThe server rejected these recipients:\n${rejectedRecipients.join('\n')}';
     return 'Message successfully sent.\n'
         'Connection was opened at: $connectionOpened.\n'
         'Sending the message started at: $messageSendingStart and finished at: $messageSendingEnd.'

@@ -55,8 +55,8 @@ class Connection {
   StreamQueue<String>? _socketIn;
 
   Connection(this.server, {Duration? timeout})
-      // ignore: unnecessary_this
-      : this.timeout = timeout ?? const Duration(seconds: 60);
+    // ignore: unnecessary_this
+    : this.timeout = timeout ?? const Duration(seconds: 60);
 
   bool get isSecure => _socket != null && _socket is SecureSocket;
 
@@ -71,10 +71,12 @@ class Connection {
   /// Returns the next message from server.  An exception is thrown if
   /// [acceptedRespCodes] is not empty and the response code from the server
   /// does not start with any of the strings in [acceptedRespCodes];
-  Future<ServerResponse?> send(String command,
-      {List<String>? acceptedRespCodes = const ['2'],
-      bool waitForResponse = true,
-      bool private = false}) async {
+  Future<ServerResponse?> send(
+    String command, {
+    List<String>? acceptedRespCodes = const ['2'],
+    bool waitForResponse = true,
+    bool private = false,
+  }) async {
     if (_invalidCommandCharacter.hasMatch(command)) {
       throw SmtpClientCommunicationException('SMTP command contains a control character');
     }
@@ -119,7 +121,8 @@ class Connection {
       var hasNext = await _socketIn!.hasNext.timeout(remaining());
       if (!hasNext) {
         throw SmtpClientCommunicationException(
-            'Socket was closed even though a response was expected.');
+          'Socket was closed even though a response was expected.',
+        );
       }
 
       // Let's timeout if we don't receive anything from the other side.
@@ -149,7 +152,8 @@ class Connection {
     if (acceptedRespCodes != null &&
         acceptedRespCodes.isNotEmpty &&
         !acceptedRespCodes.any((start) => responseCode.startsWith(start))) {
-      var msg = 'After sending ${private ? '*******' : command}, '
+      var msg =
+          'After sending ${private ? '*******' : command}, '
           'response did not start with any of: $acceptedRespCodes.';
       msg += '\nResponse from server: $mString';
       _logger.warning(msg);
@@ -173,14 +177,20 @@ class Connection {
   /// The `timeout` of [SecureSocket.connect] only applies to the TCP connection
   /// and [SecureSocket.secure] doesn't have one.
   Future<SecureSocket> _secure(Socket socket) {
-    final handshake = SecureSocket.secure(socket,
-        host: server.host, onBadCertificate: (_) => server.ignoreBadCertificate);
-    return handshake.timeout(timeout, onTimeout: () {
-      // A pending handshake can't be cancelled. Make sure that the socket
-      // doesn't stay open if the handshake completes after all.
-      handshake.then((s) => s.destroy()).ignore();
-      throw TimeoutException('TLS handshake timed out', timeout);
-    });
+    final handshake = SecureSocket.secure(
+      socket,
+      host: server.host,
+      onBadCertificate: (_) => server.ignoreBadCertificate,
+    );
+    return handshake.timeout(
+      timeout,
+      onTimeout: () {
+        // A pending handshake can't be cancelled. Make sure that the socket
+        // doesn't stay open if the handshake completes after all.
+        handshake.then((s) => s.destroy()).ignore();
+        throw TimeoutException('TLS handshake timed out', timeout);
+      },
+    );
   }
 
   /// Initializes a connection to the given server.
