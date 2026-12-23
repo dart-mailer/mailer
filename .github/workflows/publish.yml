@@ -33,6 +33,10 @@ jobs:
 
       - name: Setup Dart
         uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+        with:
+          # Test runs on master write this cache. Download the SDK instead, so
+          # that nothing they execute can influence the published package.
+          cache: false
 
       - name: Install dependencies
         run: dart pub get
