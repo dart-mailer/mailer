@@ -443,5 +443,32 @@ void main() {
         await server.stop();
       }
     });
+
+    test('can be closed twice and rejects messages after close', () async {
+      final server = _ScriptedServer();
+      await server.start((peer, line, _) {
+        if (line.startsWith('EHLO')) {
+          peer.write('250 localhost\r\n');
+        } else if (line == 'DATA') {
+          peer.write('354 ready\r\n');
+        } else if (line.startsWith('MAIL') || line.startsWith('RCPT') || line == '.') {
+          peer.write('250 OK\r\n');
+        }
+      });
+      final connection = PersistentConnection(server.config);
+      try {
+        // Messages which are queued before close are still sent.
+        final queued = connection.send(_message());
+        final closed = connection.close();
+        await expectLater(connection.send(_message()), throwsStateError);
+        expect(await queued, isA<SendReport>());
+        await closed;
+        await connection.close();
+        await expectLater(connection.send(_message()), throwsStateError);
+        expect(server.connections, 1);
+      } finally {
+        await server.stop();
+      }
+    });
   });
 }
