@@ -1,9 +1,8 @@
 import 'dart:convert';
 
-import 'package:mailer/src/core/address.dart';
-import 'package:mailer/src/core/attachment.dart';
-import 'package:mailer/src/core/address_validator.dart';
-import 'package:mailer/src/core/message.dart';
+import 'package:logging/logging.dart';
+import 'package:mailer/mailer.dart';
+import 'package:mailer/smtp_server.dart';
 import 'package:mailer/src/smtp/validator.dart';
 import 'package:test/test.dart';
 
@@ -521,6 +520,39 @@ void main() {
       expect(problems, isNotEmpty);
       expect(problems.map((p) => p.code), contains('TO_ADDRESS'));
       expect(problems.map((p) => p.code), isNot(contains('FROM_ADDRESS')));
+    });
+
+    for (final invalid in [null, 5]) {
+      test('address $invalid is reported instead of throwing a TypeError', () {
+        Message message() => Message()
+          ..from = 'sender@example.com'
+          ..recipients.add('recipient@example.com');
+        List<String> codes(Message message) => validate(message).map((p) => p.code).toList();
+
+        expect(codes(message()..from = invalid), containsAll(['ENV_FROM', 'FROM_ADDRESS']));
+        expect(
+            codes(message()
+              ..from = invalid
+              ..envelopeFrom = 'sender@example.com'),
+            allOf(contains('FROM_ADDRESS'), isNot(contains('ENV_FROM'))));
+        expect(codes(message()..recipients.add(invalid)), contains('TO_ADDRESS_EMPTY'));
+        expect(codes(message()..ccRecipients.add(invalid)), contains('CC_ADDRESS'));
+        expect(codes(message()..bccRecipients.add(invalid)), contains('BCC_ADDRESS'));
+      });
+    }
+
+    test('control characters of rejected values are not logged', () async {
+      final records = <LogRecord>[];
+      final subscription = Logger.root.onRecord.listen(records.add);
+      final message = Message()
+        ..from = 'sender@example.com'
+        ..recipients.add('a\r\nSEVERE: forged entry');
+      await expectLater(
+          send(message, SmtpServer('localhost')), throwsA(isA<SmtpMessageValidationException>()));
+      await subscription.cancel();
+      final logged = records.singleWhere((r) => r.level == Level.SEVERE).message;
+      expect(logged, contains('forged entry'));
+      expect(logged, isNot(matches(RegExp(r'[\r\n]'))));
     });
   });
 }
