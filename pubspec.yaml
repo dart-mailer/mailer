@@ -1,5 +1,5 @@
 name: mailer
-version: 7.4.0
+version: 8.0.0
 description: >
   Compose and send emails from Dart.
   Supports file attachments and HTML emails.

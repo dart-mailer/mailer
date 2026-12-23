@@ -1,3 +1,15 @@
+## 8.0.0
+* Breaking: Reject line breaks and other control characters in the subject, custom headers, display
+  names and attachment names (#284, #296).
+  Previously they were encoded, and mail clients showed them as part of the value.
+  - `send` throws a `SmtpMessageValidationException` with the problem code `INVALID_HEADER`.
+  - `Address.sanitizedName` throws a `FormatException`.
+  - Tabs and folded values (CRLF followed by a space or tab) are still allowed.
+  - To upgrade, remove line breaks from values which you don't control, e.g.
+    `message.subject = subject.replaceAll(RegExp(r'[\r\n]+'), ' ').trim()`.
+* Require Dart 3.7.2 (#299).
+  Versions since 7.2.0 could already not be installed with an older SDK, because of `punycoder`.
+
 ## 7.4.0
 * Sending:
   - Throw if an attachment can't be read (#286).
