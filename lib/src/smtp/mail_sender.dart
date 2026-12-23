@@ -19,6 +19,7 @@ class _MailSendTask {
 
 class PersistentConnection {
   Connection? _connection;
+  Future<void>? _closing;
 
   final mailSendTasksController = StreamController<_MailSendTask>();
   Stream<_MailSendTask> get _mailSendTasks => mailSendTasksController.stream;
@@ -61,7 +62,12 @@ class PersistentConnection {
   /// [SocketException]     // Connection dropped
   /// [SmtpMessageValidationException]
   /// Please report other exceptions you encounter.
+  ///
+  /// Throws a [StateError] if [close] has already been called.
   Future<SendReport> send(Message message) async {
+    // The queue is still processed while we are closing. A message which is
+    // added now would open a new connection, which is never closed.
+    if (_closing != null) throw StateError('PersistentConnection is closed');
     _validate(message);
     _logger.finer('Adding message to mailSendQueue');
     var mailTask = _MailSendTask()
@@ -73,13 +79,19 @@ class PersistentConnection {
         .then((value) => ArgumentError.checkNotNull(value));
   }
 
+  /// Closes the connection after all queued messages have been sent.
+  ///
+  /// Calling this function again returns the same future.
+  ///
   /// Throws following exceptions:
   /// [SmtpClientAuthenticationException],
   /// [SmtpUnsecureException],
   /// [SmtpClientCommunicationException],
   /// [SocketException]
   /// Please report other exceptions you encounter.
-  Future<void> close() async {
+  Future<void> close() => _closing ??= _close();
+
+  Future<void> _close() async {
     _logger.finer('Adding "close"-message to mailSendQueue');
     var closeTask = _MailSendTask()..completer = Completer();
     mailSendTasksController.add(closeTask);
