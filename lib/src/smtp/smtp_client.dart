@@ -187,16 +187,17 @@ Future<void> close(Connection? connection) async {
 /// The message should be validated before passing it to this function.
 /// This function does not close the connection [c].
 ///
-/// Returns the recipients which were rejected by the server. If there are
-/// others, the message is sent to them. Otherwise an exception is thrown.
+/// If [allowRejectedRecipients] is true and the server only rejects some
+/// recipients, the message is sent to the others, and the rejected ones are
+/// returned. Otherwise an exception is thrown.
 ///
 /// Throws following exceptions:
 /// [SmtpClientAuthenticationException],
 /// [SmtpClientCommunicationException],
 /// [SmtpUnsecureException],
 /// [SocketException],
-Future<List<RejectedRecipient>> sendSingleMessage(
-    Message? message, Connection c, Duration? timeout) async {
+Future<List<RejectedRecipient>> sendSingleMessage(Message? message, Connection c, Duration? timeout,
+    {bool allowRejectedRecipients = false}) async {
   var irMessage = MimeMessage(message);
   // Validate every path before issuing even the first envelope command.
   final envelopeFrom = smtpPath(irMessage.envelopeFrom, allowNull: true);
@@ -220,14 +221,16 @@ Future<List<RejectedRecipient>> sendSingleMessage(
   // Give the server all recipients.
   final rejected = <RejectedRecipient>[];
   for (final path in envelopeTos) {
-    final response = (await c.send('RCPT TO:$path', acceptedRespCodes: null))!;
+    final response = (await c.send('RCPT TO:$path',
+        acceptedRespCodes: allowRejectedRecipients ? null : const ['2']))!;
     if (response.responseCode.startsWith('2')) continue;
 
     final recipient = RejectedRecipient(path.substring(1, path.length - 1), response.responseCode,
         response.responseLines.join('\n'));
     // rfc5321 3.8: The server is closing the connection.
     if (response.responseCode == '421') {
-      throw SmtpClientCommunicationException('The server closed the connection:\n$recipient');
+      throw SmtpClientCommunicationException('The server closed the connection:\n$recipient',
+          responseCode: response.responseCode);
     }
     _logger.warning('The server rejected a recipient: $recipient');
     rejected.add(recipient);

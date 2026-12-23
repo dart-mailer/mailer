@@ -26,7 +26,9 @@ class SendReport {
   /// The recipients which were rejected by the server. The message was sent to
   /// all others.
   ///
-  /// If all recipients are rejected, sending fails with an exception instead.
+  /// Always empty unless the message was sent with `allowRejectedRecipients`.
+  /// Without it, or if all recipients are rejected, sending fails with an
+  /// exception instead.
   final List<RejectedRecipient> rejectedRecipients;
 
   SendReport(this.mail, this.connectionOpened, this.messageSendingStart, this.messageSendingEnd,

@@ -43,9 +43,27 @@ void main() {
     ..recipients = recipients
     ..text = 'hello';
 
+  test('by default nobody receives the message if a recipient is rejected', () async {
+    final rejected = throwsA(isA<SmtpClientCommunicationException>()
+        .having((e) => e.responseCode, 'responseCode', '550')
+        .having((e) => e.message, 'message', contains('no such user')));
+    final m = message(['a@example.com', 'unknown@example.com', 'b@example.com']);
+
+    await expectLater(send(m, config), rejected);
+    final connection = PersistentConnection(config);
+    await expectLater(connection.send(m), rejected);
+    // The flag of one message doesn't affect the next one.
+    await connection.send(m, allowRejectedRecipients: true);
+    await expectLater(connection.send(m), rejected);
+    await connection.close();
+
+    expect(commands.where((c) => c == 'DATA'), hasLength(1));
+  });
+
   test('the message is sent to the accepted recipients', () async {
     final report = await send(
-        message(['unknown@müller.example', 'a@example.com', 'greylisted@example.com']), config);
+        message(['unknown@müller.example', 'a@example.com', 'greylisted@example.com']), config,
+        allowRejectedRecipients: true);
 
     expect(commands, contains('.'));
     expect(commands.where((c) => c.startsWith('RCPT')), hasLength(3));
@@ -57,28 +75,33 @@ void main() {
   });
 
   test('the report is empty if all recipients are accepted', () async {
-    final report = await send(message(['a@example.com', 'b@example.com']), config);
+    final report = await send(message(['a@example.com', 'b@example.com']), config,
+        allowRejectedRecipients: true);
     expect(report.rejectedRecipients, isEmpty);
     expect(report.toString(), isNot(contains('rejected')));
   });
 
   test('sending fails if all recipients are rejected', () async {
     await expectLater(
-        send(message(['unknown@example.com', 'greylisted@example.com']), config),
+        send(message(['unknown@example.com', 'greylisted@example.com']), config,
+            allowRejectedRecipients: true),
         throwsA(isA<SmtpClientCommunicationException>().having((e) => e.message, 'message',
             allOf(contains('unknown@example.com: 550'), contains('greylisted@example.com: 450')))));
     expect(commands, isNot(contains('DATA')));
   });
 
   test('sending fails if the server closes the connection', () async {
-    await expectLater(send(message(['a@example.com', 'shutdown@example.com']), config),
+    await expectLater(
+        send(message(['a@example.com', 'shutdown@example.com']), config,
+            allowRejectedRecipients: true),
         throwsA(isA<SmtpClientCommunicationException>()));
     expect(commands, isNot(contains('DATA')));
   });
 
   test('a PersistentConnection can be used after a recipient was rejected', () async {
     final connection = PersistentConnection(config);
-    final first = await connection.send(message(['a@example.com', 'unknown@example.com']));
+    final first = await connection.send(message(['a@example.com', 'unknown@example.com']),
+        allowRejectedRecipients: true);
     final second = await connection.send(message(['a@example.com']));
     await connection.close();
     expect(first.rejectedRecipients, hasLength(1));
