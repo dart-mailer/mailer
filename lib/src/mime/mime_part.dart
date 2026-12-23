@@ -52,16 +52,13 @@ abstract class ContentPart extends Part {
 
   String _boundaryEnd(String boundary) => '--$boundary--$eol';
 
-  // We don't want to expose the number of sent emails.
-  // Only use the counter, if milliseconds hasn't changed.
-  static int _counter = 0;
-  static int? _prevTimestamp;
+  static final _random = Random.secure();
 
+  // The boundary must not be predictable: With BINARYMIME the content is sent
+  // unencoded, and content which contains the boundary could add its own parts.
   static String _buildBoundary() {
-    var now = DateTime.now().millisecondsSinceEpoch;
-    if (now != _prevTimestamp) _counter = 0;
-    _prevTimestamp = now;
-    return 'mailer-?=_${_counter++}-$now';
+    final bytes = List.generate(18, (_) => _random.nextInt(256));
+    return 'mailer-?=_${convert.base64Url.encode(bytes)}';
   }
 
   @override

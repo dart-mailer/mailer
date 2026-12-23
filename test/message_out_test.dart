@@ -87,6 +87,23 @@ void main() {
             reason: '${tcWithoutUtf8.name} (smtpUtf8 false)'));
   }
 
+  test('boundaries are valid, unique and not based on the time', () async {
+    final boundaries = <String>{};
+    for (var i = 0; i < 100; i++) {
+      final message = Message()
+        ..from = 'sender@example.com'
+        ..recipients.add('recipient@example.com')
+        ..text = 'text'
+        ..html = 'html';
+      final rendered =
+          await MimeMessage(message).data(capabilitiesForTesting()).transform(utf8.decoder).join();
+      boundaries.add(RegExp('boundary="(.*)"').firstMatch(rendered)!.group(1)!);
+    }
+    expect(boundaries, hasLength(100));
+    // rfc2046 5.1.1: at most 70 characters.
+    expect(boundaries, everyElement(matches(RegExp(r'^mailer-\?=_[A-Za-z0-9_-]{24}$'))));
+  });
+
   group('header injection', () {
     Message message() => Message()
       ..from = 'sender@example.com'
