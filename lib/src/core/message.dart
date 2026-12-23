@@ -65,6 +65,10 @@ class Message {
   /// * Strings which are too long
   /// * Address.names if they contain non-ascii chars
   /// * Address.names if they are too long
+  ///
+  /// Line breaks and other control characters except tab are not allowed in
+  /// header values, [subject], display names and attachment file names. The
+  /// message is rejected in this case.
   Map<String, dynamic> headers = {};
 
   String? subject;

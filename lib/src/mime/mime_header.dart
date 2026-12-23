@@ -46,8 +46,7 @@ abstract class Header extends _MimeOutput {
     int len = 2; //2 = _$commaSpace
     var second = false;
     for (final address in addresses) {
-      final sanitizedName = address.sanitizedName, mAddr = _safeHeaderAddress(address);
-      final rawName = sanitizedName == sanitizeName(address.name) ? address.name : sanitizedName;
+      final sanitizedName = _safeDisplayName(address), mAddr = _safeHeaderAddress(address);
       var addrLen = mAddr.length;
       if (sanitizedName != null && sanitizedName.isNotEmpty) {
         addrLen += sanitizedName.length + 3;
@@ -68,7 +67,7 @@ abstract class Header extends _MimeOutput {
         buffer.write(mAddr);
       } else {
         if (_shouldUseBase64(sanitizedName, renderContext)) {
-          buffer.write(_encodeBase64(rawName!));
+          buffer.write(_encodeBase64(_unquotedDisplayName(address, sanitizedName)));
           buffer.write(' <$mAddr>');
         } else {
           buffer.write('$sanitizedName <$mAddr>');
@@ -133,7 +132,9 @@ class TextHeader extends Header {
   final String value;
   final Map<String, String>? parameters;
 
-  TextHeader(super.name, this.value, [this.parameters = const {}]);
+  TextHeader(super.name, String value, [Map<String, String>? parameters = const {}])
+      : value = _safeHeaderText(name, value),
+        parameters = parameters?.map((key, value) => MapEntry(key, _safeHeaderText(name, value)));
 
   @override
   String render(RenderContext renderContext) =>
@@ -164,8 +165,6 @@ class AddressListHeader extends Header {
   String render(RenderContext renderContext) => _buildAddressesValue(_addresses, renderContext);
 }
 
-final _foldingWhitespace = RegExp(r'\r\n(?=[ \t])');
-final _invalidAddressChar = RegExp(r'[\x00-\x08\x0A-\x1F\x7F]');
 final _unsafeUnquotedHeaderAddr = RegExp(r'[<>"]');
 
 // Quoting in an addr-spec is only valid for a complete local-part at the start
@@ -192,12 +191,43 @@ bool _isSafeAngleAddrSpec(String value) {
 
 // Header folding is legal only at CRLF followed by whitespace. Unfold it
 // before output, retaining legal HT in CFWS and rejecting all other controls.
+String _safeHeaderText(String headerName, String value) {
+  try {
+    return unfoldHeaderValue(value);
+  } on FormatException catch (e) {
+    throw InvalidHeaderException('Invalid value for header $headerName: ${e.message}');
+  }
+}
+
+String? _safeDisplayName(Address address) {
+  try {
+    final name = address.sanitizedName;
+    // [Address.sanitizedName] can be overridden.
+    return name == null ? null : unfoldHeaderValue(name);
+  } on FormatException catch (e) {
+    throw InvalidHeaderException('Invalid display name in header: ${e.message}');
+  }
+}
+
+/// Encoded words must not contain the quotes added by [sanitizeName].
+String _unquotedDisplayName(Address address, String sanitizedName) {
+  final name = address.name;
+  try {
+    if (name != null && sanitizeName(name) == sanitizedName) return unfoldHeaderValue(name);
+  } on FormatException {
+    // An overridden [Address.sanitizedName] has replaced the invalid name.
+  }
+  return sanitizedName;
+}
+
 String _safeHeaderAddress(Address address) {
-  final value = address.encodedAddress.replaceAll(_foldingWhitespace, '');
-  if (_invalidAddressChar.hasMatch(value)) {
+  final String value;
+  try {
+    value = unfoldHeaderValue(address.encodedAddress);
+  } on FormatException {
     throw InvalidHeaderException('Invalid address in header');
   }
-  if ((address.sanitizedName ?? '').isNotEmpty && !_isSafeAngleAddrSpec(value)) {
+  if ((_safeDisplayName(address) ?? '').isNotEmpty && !_isSafeAngleAddrSpec(value)) {
     throw InvalidHeaderException('Invalid address in header');
   }
   return value;

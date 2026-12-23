@@ -84,4 +84,9 @@ void main() {
     expect('".Smith"', Address('x@x.com', '.Smith').sanitizedName);
     expect('"Bob [EU]"', Address('x@x.com', 'Bob [EU]').sanitizedName);
   });
+
+  test('Sanitized name rejects line breaks', () {
+    expect(() => Address('x@x.com', 'Smith, \r\nBob').sanitizedName, throwsFormatException);
+    expect(Address('x@x.com', 'Smith,\r\n Bob').sanitizedName, '"Smith, Bob"');
+  });
 }

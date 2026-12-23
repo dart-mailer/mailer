@@ -168,11 +168,57 @@ void main() {
       expect(rendered, contains('message-id: <id@example.com>\r\n'));
     });
 
-    test('control character before unpaired low surrogate forces base64 encoding', () async {
-      final m = message()..subject = 'hello\n\uDC00x-injected: yes';
-      final rendered = await render(m, smtpUtf8: true);
-      expect(rendered, contains('subject: =?utf-8?B?'));
-      expect(rendered, isNot(contains('\nx-injected:')));
+    const invalid = ['a\nb', 'a\rb', 'a\r\nx-injected: yes', 'a\r\n', 'a\x00b', 'a\n\uDC00b'];
+    final setters = <String, void Function(Message, String)>{
+      'subject': (m, value) => m.subject = value,
+      'display name': (m, value) => m.from = Address('sender@example.com', value),
+      'recipient display name': (m, value) =>
+          m.recipients.add(Address('recipient@example.com', value)),
+      'overridden sanitizedName': (m, value) => m.from = _CustomNameAddress(value),
+      'custom header': (m, value) => m.headers['x-custom'] = value,
+      'attachment file name': (m, value) =>
+          m.attachments.add(StringAttachment('x', fileName: value)),
+      'attachment content type': (m, value) =>
+          m.attachments.add(StringAttachment('x', contentType: value)),
+      'attachment content id': (m, value) => m.attachments.add(StringAttachment('x')..cid = value),
+      'attachment header': (m, value) =>
+          m.attachments.add(StringAttachment('x')..additionalHeaders['x-custom'] = value),
+    };
+    setters.forEach((name, set) {
+      test('line breaks and control characters are rejected: $name', () {
+        for (final value in invalid) {
+          final m = message();
+          set(m, value);
+          expect(() => MimeMessage(m), throwsA(isA<InvalidHeaderException>()),
+              reason: jsonEncode(value));
+        }
+      });
+    });
+
+    test('folded values are unfolded', () async {
+      final m = message()
+        ..subject = 'a\r\n b'
+        ..from = const Address('sender@example.com', 'Smith,\r\n Bob')
+        ..attachments.add(StringAttachment('x', fileName: 'a\r\n b.txt'));
+      final rendered = await render(m);
+      expect(rendered, contains('subject: a b\r\n'));
+      expect(rendered, contains('from: "Smith, Bob" <sender@example.com>\r\n'));
+      expect(rendered, contains('filename="a b.txt"'));
+
+      final encoded = message()..from = const Address('sender@example.com', 'Müller,\r\n Bob');
+      expect(await render(encoded), contains(base64.encode(utf8.encode('Müller, Bob'))));
+    });
+
+    test('an overridden sanitizedName can replace an invalid name', () async {
+      final m = message()..from = const _CustomNameAddress('Jörg', name: 'Jörg\n');
+      expect(await render(m), contains(base64.encode(utf8.encode('Jörg'))));
     });
   });
+}
+
+class _CustomNameAddress extends Address {
+  @override
+  final String sanitizedName;
+
+  const _CustomNameAddress(this.sanitizedName, {String? name}) : super('sender@example.com', name);
 }

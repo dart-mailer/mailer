@@ -2,12 +2,15 @@ import 'package:meta/meta.dart';
 import 'package:punycoder/punycoder.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
+import '../utils.dart';
+
 // rfc5322 3.2.3: specials that must not appear unquoted in a display name.
 final _quotableNameRegExp = RegExp(r'[",.<>()\[\]:;@\\]');
 
 @internal
 String? sanitizeName(String? name) {
   if (name == null) return null;
+  name = unfoldHeaderValue(name);
 
   // Quote the name if it contains an RFC 5322 special.
   if (name.contains(_quotableNameRegExp)) {
@@ -26,6 +29,9 @@ class Address {
   /// The name used to output to SMTP server.
   /// Implementation can override it to pre-process the name before sending.
   /// For example, providing a default name for certain address, or quoting it.
+  ///
+  /// Throws a [FormatException] if [name] contains line breaks or other control
+  /// characters except tab. Messages with such a name are rejected.
   String? get sanitizedName => sanitizeName(name);
 
   /// Returns the mail address with the domain encoded using IDNA (Punycode).
