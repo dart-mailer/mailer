@@ -10,8 +10,6 @@ import 'package:mailer/src/smtp/connection.dart';
 import 'package:mailer/src/smtp/smtp_client.dart' as client;
 import 'package:test/test.dart';
 
-SmtpServer incorrectCredentials = gmail('mister@gmail.com', 'wrongpass');
-
 Message _message() => Message()
   ..from = 'sender@example.com'
   ..recipients.add('recipient@example.com')
@@ -28,7 +26,6 @@ class _RecordingConnection extends Connection {
   @override
   Future<ServerResponse?> send(String command,
       {List<String>? acceptedRespCodes = const ['2'],
-      String? expect,
       bool waitForResponse = true,
       bool private = false}) async {
     commands.add(command);
@@ -51,7 +48,10 @@ class _ScriptedServer {
   final commands = <String>[];
   int connections = 0;
 
-  SmtpServer get config => SmtpServer('127.0.0.1', port: _listener.port, allowInsecure: true);
+  SmtpServer get config => configWith();
+
+  SmtpServer configWith({String? username, String? password}) => SmtpServer('127.0.0.1',
+      port: _listener.port, allowInsecure: true, username: username, password: password);
 
   Future<void> start(void Function(Socket peer, String line, int connection) respond,
       {bool greeting = true}) async {
@@ -76,10 +76,78 @@ class _ScriptedServer {
 }
 
 void main() {
-  test('SmtpClient.checkCredentials() throws SmtpClientAuthenticationException', () async {
-    expect(checkCredentials(incorrectCredentials, timeout: const Duration(seconds: 5)),
-        throwsA(TypeMatcher<SmtpClientAuthenticationException>()));
-  }); // Removed skip: false as it's default
+  group('authentication', () {
+    late _ScriptedServer server;
+
+    /// Offers [mechanism] and answers the credentials with [result].
+    Future<void> start(String mechanism, {String result = '235 ok'}) async {
+      server = _ScriptedServer();
+      // AUTH LOGIN asks for the username and the password, AUTH PLAIN once.
+      var prompts = mechanism == 'LOGIN' ? 2 : 1;
+      await server.start((peer, line, _) {
+        if (line.startsWith('EHLO')) {
+          peer.write('250-localhost\r\n250 AUTH $mechanism\r\n');
+        } else if (line != 'QUIT') {
+          peer.write(prompts-- > 0 ? '334 \r\n' : '$result\r\n');
+        }
+      });
+    }
+
+    tearDown(() => server.stop());
+
+    for (final mechanism in ['LOGIN', 'PLAIN']) {
+      test('AUTH $mechanism: rejected credentials', () async {
+        await start(mechanism, result: '535 bad credentials');
+        await expectLater(
+            checkCredentials(server.configWith(username: 'user', password: 'wrong')),
+            throwsA(isA<SmtpClientAuthenticationException>()
+                .having((e) => e.message, 'message', contains('535'))));
+      });
+
+      for (final password in ['secret', 'pässword', 'пароль', '🔑']) {
+        test('AUTH $mechanism: "$password" is sent as UTF-8', () async {
+          await start(mechanism);
+          await checkCredentials(server.configWith(username: 'üser', password: password));
+          final sent = server.commands
+              .skip(2) // EHLO, AUTH
+              .where((line) => line != 'QUIT')
+              .map((line) => utf8.decode(base64.decode(line)));
+          expect(sent, mechanism == 'LOGIN' ? ['üser', password] : ['\x00üser\x00$password']);
+        });
+      }
+    }
+  });
+
+  group('Capabilities', () {
+    test('are not read from the domain or from similar keywords', () {
+      final capabilities = Capabilities.fromResponse([
+        'chunking.starttls.example.com greets you',
+        'X-SMTPUTF8-DISABLED',
+        'XBINARYMIME',
+      ]);
+      expect(capabilities.chunking, isFalse);
+      expect(capabilities.startTls, isFalse);
+      expect(capabilities.smtpUtf8, isFalse);
+      expect(capabilities.binaryMime, isFalse);
+    });
+
+    test('are case insensitive and all AUTH lines are used', () {
+      final capabilities = Capabilities.fromResponse([
+        'example.com',
+        'StartTls',
+        'chunking',
+        'BINARYMIME',
+        'AUTH PLAIN',
+        'AUTH LOGIN  XOAUTH2'
+      ]);
+      expect(capabilities.startTls, isTrue);
+      expect(capabilities.chunking, isTrue);
+      expect(capabilities.binaryMime, isTrue);
+      expect(capabilities.authPlain, isTrue);
+      expect(capabilities.authLogin, isTrue);
+      expect(capabilities.authXoauth2, isTrue);
+    });
+  });
 
   group('envelope', () {
     const attack = 'sender@example.com> RET=HDRS ENVID=owned';
@@ -193,6 +261,13 @@ void main() {
         }
       }, timeout: const Duration(milliseconds: 500));
       await expectLater(connection.send('EHLO local'), throwsA(isA<TimeoutException>()));
+    });
+
+    test('response which is not UTF-8 is accepted', () async {
+      await start((peer, _) => peer.add(latin1.encode('250 prêt\r\n')));
+      final response = await connection.send('NOOP');
+      expect(response!.responseCode, '250');
+      expect(response.responseLines.single, startsWith('pr'));
     });
 
     test('bare response code is accepted', () async {

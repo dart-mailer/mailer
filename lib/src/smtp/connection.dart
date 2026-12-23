@@ -73,7 +73,6 @@ class Connection {
   /// does not start with any of the strings in [acceptedRespCodes];
   Future<ServerResponse?> send(String command,
       {List<String>? acceptedRespCodes = const ['2'],
-      String? expect,
       bool waitForResponse = true,
       bool private = false}) async {
     if (_invalidCommandCharacter.hasMatch(command)) {
@@ -229,7 +228,9 @@ class Connection {
 
 Stream<String> _boundedLines(Stream<List<int>> input) async* {
   var line = StringBuffer();
-  await for (final chunk in utf8.decoder.bind(input)) {
+  // Some servers send localized messages in other charsets. Only the text of the
+  // message is affected, so this must not make the response unusable.
+  await for (final chunk in const Utf8Decoder(allowMalformed: true).bind(input)) {
     for (final unit in chunk.codeUnits) {
       if (unit == 10) {
         var value = line.toString();
