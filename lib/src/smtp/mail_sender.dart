@@ -14,6 +14,7 @@ final Logger _logger = Logger('mailer_sender');
 class _MailSendTask {
   // If [message] is `null` close connection.
   Message? message;
+  bool allowRejectedRecipients = false;
   // if `null` connection close was successful.
   late Completer<SendReport?> completer;
 }
@@ -50,7 +51,7 @@ class PersistentConnection {
           return;
         }
 
-        var report = await _sendOrReconnect(task.message!, smtpServer, timeout);
+        var report = await _sendOrReconnect(task, smtpServer, timeout);
         task.completer.complete(report);
       } catch (e, stackTrace) {
         final failedConnection = _connection;
@@ -62,6 +63,11 @@ class PersistentConnection {
     }).listen((_) {});
   }
 
+  /// If the server rejects a recipient, nobody receives the message and an
+  /// exception is thrown. Set [allowRejectedRecipients] to send it to the others.
+  /// [SendReport.rejectedRecipients] then contains the rejected ones. If all
+  /// recipients are rejected, an exception is thrown in any case.
+  ///
   /// Throws following exceptions:
   /// [SmtpClientAuthenticationException],
   /// [SmtpUnsecureException],
@@ -69,11 +75,12 @@ class PersistentConnection {
   /// [SocketException]     // Connection dropped
   /// [SmtpMessageValidationException]
   /// Please report other exceptions you encounter.
-  Future<SendReport> send(Message message) async {
+  Future<SendReport> send(Message message, {bool allowRejectedRecipients = false}) async {
     _validate(message);
     _logger.finer('Adding message to mailSendQueue');
     var mailTask = _MailSendTask()
       ..message = message
+      ..allowRejectedRecipients = allowRejectedRecipients
       ..completer = Completer();
     mailSendTasksController.add(mailTask);
     return await mailTask.completer.future
@@ -98,18 +105,19 @@ class PersistentConnection {
     }
   }
 
-  /// Sends [message] on the open connection, or on a new one if there is none.
+  /// Sends the message of [task] on the open connection, or on a new one if there is none.
   ///
   /// Servers close idle connections. We only notice this when we use the
   /// connection again, and then send the message on a new connection. This is
   /// only done if the server hasn't accepted the first command (`MAIL FROM`).
   /// Later the message might already have been sent.
   Future<SendReport> _sendOrReconnect(
-      Message message, SmtpServer smtpServer, Duration? timeout) async {
+      _MailSendTask task, SmtpServer smtpServer, Duration? timeout) async {
+    final message = task.message!;
     final reused = _connection;
     if (reused != null) {
       try {
-        return await _send(message, reused, timeout);
+        return await _send(message, reused, timeout, task.allowRejectedRecipients);
       } catch (e) {
         if (reused.transactionStarted || !_isConnectionLost(e)) rethrow;
         _logger.fine('Reconnecting, because the connection was closed: $e');
@@ -118,7 +126,7 @@ class PersistentConnection {
       }
     }
     final connection = _connection = await client.connect(smtpServer, timeout);
-    return _send(message, connection, timeout);
+    return _send(message, connection, timeout, task.allowRejectedRecipients);
   }
 }
 
@@ -128,12 +136,18 @@ class PersistentConnection {
 /// [SocketException]
 /// [SmtpMessageValidationException]
 /// Please report other exceptions you encounter.
-Future<SendReport> send(Message message, SmtpServer smtpServer, {Duration? timeout}) async {
+///
+/// If the server rejects a recipient, nobody receives the message and an
+/// exception is thrown. Set [allowRejectedRecipients] to send it to the others.
+/// [SendReport.rejectedRecipients] then contains the rejected ones. If all
+/// recipients are rejected, an exception is thrown in any case.
+Future<SendReport> send(Message message, SmtpServer smtpServer,
+    {Duration? timeout, bool allowRejectedRecipients = false}) async {
   _validate(message);
   final connection = await client.connect(smtpServer, timeout);
   final SendReport sendReport;
   try {
-    sendReport = await _send(message, connection, timeout);
+    sendReport = await _send(message, connection, timeout, allowRejectedRecipients);
   } on MailerException {
     // The server rejected a command, but still accepts others: send QUIT.
     await client.close(connection);
@@ -176,11 +190,14 @@ void _validate(Message message) {
 /// [SmtpClientCommunicationException],
 /// [SocketException]
 /// Please report other exceptions you encounter.
-Future<SendReport> _send(Message message, Connection connection, Duration? timeout) async {
+Future<SendReport> _send(
+    Message message, Connection connection, Duration? timeout, bool allowRejectedRecipients) async {
   final messageSendStart = DateTime.now();
   DateTime messageSendEnd;
+  final List<RejectedRecipient> rejected;
   try {
-    await client.sendSingleMessage(message, connection, timeout);
+    rejected = await client.sendSingleMessage(message, connection, timeout,
+        allowRejectedRecipients: allowRejectedRecipients);
     messageSendEnd = DateTime.now();
   } catch (e) {
     _logger.warning('Could not send mail.', e);
@@ -188,5 +205,6 @@ Future<SendReport> _send(Message message, Connection connection, Duration? timeo
   }
   // If sending the message was successful we had to open a connection and
   // `connection.connectionOpenStart` can no longer be null.
-  return SendReport(message, connection.connectionOpenStart!, messageSendStart, messageSendEnd);
+  return SendReport(message, connection.connectionOpenStart!, messageSendStart, messageSendEnd,
+      rejectedRecipients: rejected);
 }

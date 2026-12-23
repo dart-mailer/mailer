@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import '../../smtp_server.dart';
 
 import '../core/message.dart';
+import '../core/send_report.dart';
 import 'capabilities.dart';
 import 'connection.dart';
 import 'exceptions.dart';
@@ -186,12 +187,17 @@ Future<void> close(Connection? connection) async {
 /// The message should be validated before passing it to this function.
 /// This function does not close the connection [c].
 ///
+/// If [allowRejectedRecipients] is true and the server only rejects some
+/// recipients, the message is sent to the others, and the rejected ones are
+/// returned. Otherwise an exception is thrown.
+///
 /// Throws following exceptions:
 /// [SmtpClientAuthenticationException],
 /// [SmtpClientCommunicationException],
 /// [SmtpUnsecureException],
 /// [SocketException],
-Future<void> sendSingleMessage(Message? message, Connection c, Duration? timeout) async {
+Future<List<RejectedRecipient>> sendSingleMessage(Message? message, Connection c, Duration? timeout,
+    {bool allowRejectedRecipients = false}) async {
   var irMessage = MimeMessage(message);
   // Validate every path before issuing even the first envelope command.
   final envelopeFrom = smtpPath(irMessage.envelopeFrom, allowNull: true);
@@ -213,8 +219,26 @@ Future<void> sendSingleMessage(Message? message, Connection c, Duration? timeout
   c.transactionStarted = true;
 
   // Give the server all recipients.
-  // TODO what if only one address fails?
-  await Future.forEach(envelopeTos, (String recipient) => c.send('RCPT TO:$recipient'));
+  final rejected = <RejectedRecipient>[];
+  for (final path in envelopeTos) {
+    final response = (await c.send('RCPT TO:$path',
+        acceptedRespCodes: allowRejectedRecipients ? null : const ['2']))!;
+    if (response.responseCode.startsWith('2')) continue;
+
+    final recipient = RejectedRecipient(path.substring(1, path.length - 1), response.responseCode,
+        response.responseLines.join('\n'));
+    // rfc5321 3.8: The server is closing the connection.
+    if (response.responseCode == '421') {
+      throw SmtpClientCommunicationException('The server closed the connection:\n$recipient',
+          responseCode: response.responseCode);
+    }
+    _logger.warning('The server rejected a recipient: $recipient');
+    rejected.add(recipient);
+  }
+  if (rejected.length == envelopeTos.length) {
+    throw SmtpClientCommunicationException(
+        'The server rejected all recipients:\n${rejected.join('\n')}');
+  }
 
   // Finally send the actual mail.
   if (capabilities.chunking) {
@@ -232,4 +256,5 @@ Future<void> sendSingleMessage(Message? message, Connection c, Duration? timeout
     await c.sendStream(irMessage.data(capabilities));
     await c.send('.', acceptedRespCodes: ['2', '3']);
   }
+  return rejected;
 }

@@ -86,6 +86,11 @@ void main() async {
 }
 ```
 
+If the server rejects one of the recipients, nobody receives the message and `send` throws an exception.
+Use `send(message, smtpServer, allowRejectedRecipients: true)` to send it to the others instead.
+`sendReport.rejectedRecipients` then contains the rejected addresses.
+If all recipients are rejected, `send` still throws an exception.
+
 ### Advanced Usage
 
 #### Attachments and Inline Images
