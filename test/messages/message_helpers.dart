@@ -4,6 +4,7 @@ String e(String stringToEscape) => RegExp.escape(stringToEscape);
 
 const defaultDateHeader =
     'date: [\\w]{3}, [0-9]+ [\\w]{3} 2[0-9]{3} [0-9]{1,2}:[0-9]{2}:[0-9]{2} \\+[0-9]{4}\r\n';
+const messageIdHeader = 'message-id: <[0-9a-f]{32}@test\\.com>\r\n';
 const contentTypeHeaderAlternative =
     'content-type: multipart/alternative;boundary="mailer-\\?=(?<boundaryAlternative>.*)"\r\n';
 const boundaryAlternative = '--mailer-\\?=\\k<boundaryAlternative>\r\n';
@@ -33,7 +34,7 @@ String mailRegExpTextAndHtml(String subject,
   return '^${dateHeader ?? ''}' // if the date header is specified it comes before the subject.
       'subject: $subject\r\n'
       'from: ${fromHeader ?? defaultFromRegExp}\r\n${e('to: test2@test.com\r\n')}${dateHeader != null ? '' : defaultDateHeader}' // if not the date header comes after the to header
-      '${e('x-mailer: Dart Mailer library\r\n')}${e('mime-version: 1.0\r\n')}$contentTypeHeaderAlternative${e('\r\n')}$boundaryAlternative${e('content-type: text/plain; charset=utf-8\r\n')}${e('content-transfer-encoding: base64\r\n')}${e('\r\n')}${text ?? e('dXRmOPCfmIB0DQo=')}\r\n${e('\r\n')}$boundaryAlternative${e('content-type: text/html; charset=utf-8\r\n')}${e('content-transfer-encoding: base64\r\n')}${e('\r\n')}${html ?? e('dXRmOPCfmIBoDQo=')}\r\n${e('\r\n')}$boundaryEndAlternative${e('\r\n')}'
+      '$messageIdHeader${e('x-mailer: Dart Mailer library\r\n')}${e('mime-version: 1.0\r\n')}$contentTypeHeaderAlternative${e('\r\n')}$boundaryAlternative${e('content-type: text/plain; charset=utf-8\r\n')}${e('content-transfer-encoding: base64\r\n')}${e('\r\n')}${text ?? e('dXRmOPCfmIB0DQo=')}\r\n${e('\r\n')}$boundaryAlternative${e('content-type: text/html; charset=utf-8\r\n')}${e('content-transfer-encoding: base64\r\n')}${e('\r\n')}${html ?? e('dXRmOPCfmIBoDQo=')}\r\n${e('\r\n')}$boundaryEndAlternative${e('\r\n')}'
       r'$';
 }
 
@@ -52,7 +53,7 @@ String mailRegExpTextHtmlAndInlineAttachments(
     {String? text, String? html, String? fromHeader}) {
   var result = '^'
       'subject: $subject\r\n'
-      'from: ${fromHeader ?? defaultFromRegExp}\r\n${e('to: test2@test.com\r\n')}$defaultDateHeader${e('x-mailer: Dart Mailer library\r\n')}${e('mime-version: 1.0\r\n')}$contentTypeHeaderMixed${e('\r\n')}$boundaryMixed$contentTypeHeaderAlternative${e('\r\n')}$boundaryAlternative${e('content-type: text/plain; charset=utf-8\r\n')}${e('content-transfer-encoding: base64\r\n')}${e('\r\n')}${text ?? e('dXRmOPCfmIB0DQo=')}\r\n${e('\r\n')}$boundaryAlternative$contentTypeHeaderRelated${e('\r\n')}$boundaryRelated${e('content-type: text/html; charset=utf-8\r\n')}${e('content-transfer-encoding: base64\r\n')}${e('\r\n')}${html ?? e('dXRmOPCfmIBoDQo=')}\r\n${e('\r\n')}';
+      'from: ${fromHeader ?? defaultFromRegExp}\r\n${e('to: test2@test.com\r\n')}$defaultDateHeader$messageIdHeader${e('x-mailer: Dart Mailer library\r\n')}${e('mime-version: 1.0\r\n')}$contentTypeHeaderMixed${e('\r\n')}$boundaryMixed$contentTypeHeaderAlternative${e('\r\n')}$boundaryAlternative${e('content-type: text/plain; charset=utf-8\r\n')}${e('content-transfer-encoding: base64\r\n')}${e('\r\n')}${text ?? e('dXRmOPCfmIB0DQo=')}\r\n${e('\r\n')}$boundaryAlternative$contentTypeHeaderRelated${e('\r\n')}$boundaryRelated${e('content-type: text/html; charset=utf-8\r\n')}${e('content-transfer-encoding: base64\r\n')}${e('\r\n')}${html ?? e('dXRmOPCfmIBoDQo=')}\r\n${e('\r\n')}';
   for (var a in inlineAttachments) {
     result += boundaryRelated +
         e('content-type: ${a.type}\r\n') +
@@ -83,7 +84,7 @@ String mailRegExpTextHtmlAndInlineAttachments(
 String mailRegExpTextOrHtml(String subject, {String? text, String? html, String? fromHeader}) {
   return '^'
       'subject: $subject\r\n'
-      'from: ${fromHeader ?? defaultFromRegExp}\r\n${e('to: test2@test.com\r\n')}$defaultDateHeader${e('x-mailer: Dart Mailer library\r\n')}${e('mime-version: 1.0\r\n')}${e('content-type: text/${text != null ? 'plain' : 'html'}; charset=utf-8\r\n')}${e('content-transfer-encoding: base64\r\n')}${e('\r\n')}${text ?? html}\r\n${e('\r\n')}'
+      'from: ${fromHeader ?? defaultFromRegExp}\r\n${e('to: test2@test.com\r\n')}$defaultDateHeader$messageIdHeader${e('x-mailer: Dart Mailer library\r\n')}${e('mime-version: 1.0\r\n')}${e('content-type: text/${text != null ? 'plain' : 'html'}; charset=utf-8\r\n')}${e('content-transfer-encoding: base64\r\n')}${e('\r\n')}${text ?? html}\r\n${e('\r\n')}'
       r'$';
 }
 
