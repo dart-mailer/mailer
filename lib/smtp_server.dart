@@ -12,20 +12,32 @@ export 'smtp_server/zoho.dart';
 class SmtpServer {
   final String host;
   final int port;
+
+  /// Accept every certificate of the server, e.g. a self-signed one.
+  ///
+  /// The connection is then encrypted, but not protected against an attacker who
+  /// controls the network and impersonates the server.
   final bool ignoreBadCertificate;
 
-  /// Connect to the smtp server over a secure ssl connection.
+  /// Use TLS from the start of the connection ("implicit TLS", usually on port
+  /// 465).
+  ///
   /// Setting this option to false does NOT mean, that mails will be sent over
   /// unencrypted connections!
-  /// SSL for smtp servers is uncommon!
-  /// Usually this library will connect to the server over an insecure
-  /// connection first and use the smtp command `starttls` to upgrade the
-  /// connection to a secure one.  If the server doesn't support
+  /// In this case (usually on port 587) this library will connect to the server
+  /// over an insecure connection first and use the smtp command `starttls` to
+  /// upgrade the connection to a secure one.  If the server doesn't support
   /// `starttls` we will abort if `allowInsecure` is false.
+  ///
+  /// If the server supports both, prefer implicit TLS (rfc8314).
   final bool ssl;
 
   /// This library will always use secure connections if the server supports it,
   /// and will abort if unsuccessful unless `allowInsecure` is `true`.
+  ///
+  /// If this is `true`, an attacker who controls the network can suppress
+  /// `starttls` and read the credentials and all mails.  Only use it for servers
+  /// on the same machine or in a trusted network.
   final bool allowInsecure;
   final String? username;
   final String? password;
