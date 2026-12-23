@@ -6,8 +6,17 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*' # Triggers on tags like v1.2.3 or v1.2.3+1
   workflow_dispatch: # Allows you to manually trigger a retry from the Actions tab
 
+permissions:
+  contents: read
+
 jobs:
+  # A tag doesn't trigger test.yml, and might not be on a tested branch.
+  test:
+    uses: ./.github/workflows/test.yml
+
   publish:
+    needs: test
+
     permissions:
       id-token: write # Required for OIDC authentication
       contents: write # Required to create the GitHub release
@@ -18,10 +27,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Setup Dart
-        uses: dart-lang/setup-dart@v1
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
 
       - name: Install dependencies
         run: dart pub get
