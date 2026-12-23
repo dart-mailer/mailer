@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:async/async.dart';
 import 'package:logging/logging.dart';
 import '../../smtp_server.dart';
+import 'buffering_stream_transformer.dart';
 import 'exceptions.dart';
 
 import 'capabilities.dart';
@@ -20,6 +21,7 @@ final _responsePrefix = RegExp(r'^[0-9]{3}(?:[ -]|$)');
 const _maxResponseLineLength = 8192;
 const _maxResponseLines = 100;
 const _maxResponseLength = 65536;
+const _writeSize = 64 * 1024;
 
 class ServerResponse {
   final String responseCode;
@@ -32,6 +34,11 @@ class ServerResponse {
 
 class Connection {
   final SmtpServer server;
+
+  /// The maximum duration of a single step: connecting, the TLS handshake,
+  /// waiting for a response, or handing the next 64 KiB of data to the OS.
+  ///
+  /// This is not a limit for sending a whole message.
   final Duration timeout;
   DateTime? _connectionOpenStart;
 
@@ -50,7 +57,13 @@ class Connection {
 
   bool get isSecure => _socket != null && _socket is SecureSocket;
 
-  Future sendStream(Stream<List<int>> s) => _socket!.addStream(s);
+  /// Sends [s], and throws a [TimeoutException] if the server stops reading.
+  Future<void> sendStream(Stream<List<int>> s) async {
+    await for (final data in s.transform(BufferingStreamTransformer(_writeSize))) {
+      _socket!.add(data);
+      await _socket!.flush().timeout(timeout);
+    }
+  }
 
   /// Returns the next message from server.  An exception is thrown if
   /// [acceptedRespCodes] is not empty and the response code from the server
@@ -149,9 +162,23 @@ class Connection {
     // SecureSocket.secure suggests to call socketSubscription.pause().
     // A StreamQueue always pauses unless we explicitly call next().
     // So we don't need to call pause() ourselves.
-    _socket =
-        await SecureSocket.secure(_socket!, onBadCertificate: (_) => server.ignoreBadCertificate);
+    _socket = await _secure(_socket!);
     _setSocketIn();
+  }
+
+  /// Performs the TLS handshake on the connected [socket].
+  ///
+  /// The `timeout` of [SecureSocket.connect] only applies to the TCP connection
+  /// and [SecureSocket.secure] doesn't have one.
+  Future<SecureSocket> _secure(Socket socket) {
+    final handshake = SecureSocket.secure(socket,
+        host: server.host, onBadCertificate: (_) => server.ignoreBadCertificate);
+    return handshake.timeout(timeout, onTimeout: () {
+      // A pending handshake can't be cancelled. Make sure that the socket
+      // doesn't stay open if the handshake completes after all.
+      handshake.then((s) => s.destroy()).ignore();
+      throw TimeoutException('TLS handshake timed out', timeout);
+    });
   }
 
   /// Initializes a connection to the given server.
@@ -159,14 +186,9 @@ class Connection {
     _connectionOpenStart = DateTime.now();
     _logger.finer('Connecting to ${server.host} at port ${server.port}.');
 
+    _socket = await Socket.connect(server.host, server.port, timeout: timeout);
     // Secured connection was demanded by the user.
-    if (server.ssl) {
-      _socket = await SecureSocket.connect(server.host, server.port,
-          onBadCertificate: (_) => server.ignoreBadCertificate, timeout: timeout);
-    } else {
-      _socket = await Socket.connect(server.host, server.port, timeout: timeout);
-    }
-    _socket!.timeout(timeout);
+    if (server.ssl) _socket = await _secure(_socket!);
 
     _setSocketIn();
   }

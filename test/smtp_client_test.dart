@@ -258,6 +258,74 @@ void main() {
     });
   });
 
+  group('timeout', () {
+    const timeout = Duration(milliseconds: 300);
+    late ServerSocket listener;
+    final peers = <Socket>[];
+
+    /// Starts a server and returns its configuration.
+    Future<SmtpServer> start(void Function(Socket peer) onConnection, {bool ssl = false}) async {
+      listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      listener.listen((peer) {
+        peers.add(peer);
+        onConnection(peer);
+      });
+      return SmtpServer('127.0.0.1', port: listener.port, allowInsecure: true, ssl: ssl);
+    }
+
+    tearDown(() async {
+      for (final peer in peers) {
+        peer.destroy();
+      }
+      peers.clear();
+      await listener.close();
+    });
+
+    test('applies to the TLS handshake (ssl)', () async {
+      final config = await start((peer) => peer.listen((_) {}), ssl: true);
+      await expectLater(
+          send(_message(), config, timeout: timeout), throwsA(isA<TimeoutException>()));
+    }, timeout: const Timeout(Duration(seconds: 5)));
+
+    test('applies to the TLS handshake (STARTTLS)', () async {
+      final config = await start((peer) {
+        peer.write('220 ready\r\n');
+        peer.listen((data) {
+          final line = latin1.decode(data);
+          if (line.startsWith('EHLO')) peer.write('250-localhost\r\n250 STARTTLS\r\n');
+          if (line.startsWith('STARTTLS')) peer.write('220 go ahead\r\n');
+        });
+      });
+      await expectLater(
+          send(_message(), config, timeout: timeout), throwsA(isA<TimeoutException>()));
+    }, timeout: const Timeout(Duration(seconds: 5)));
+
+    for (final chunking in [false, true]) {
+      test('applies if the server stops reading (chunking: $chunking)', () async {
+        final config = await start((peer) {
+          peer.write('220 ready\r\n');
+          late StreamSubscription<List<int>> subscription;
+          subscription = peer.listen((data) {
+            final line = latin1.decode(data);
+            if (line.startsWith('EHLO')) {
+              peer.write(chunking ? '250-localhost\r\n250 CHUNKING\r\n' : '250 localhost\r\n');
+            } else if (line.startsWith('DATA') || line.startsWith('BDAT')) {
+              if (!chunking) peer.write('354 ready\r\n');
+              subscription.pause();
+            } else {
+              peer.write('250 OK\r\n');
+            }
+          }, onError: (_) {});
+        });
+        // More than the socket buffers can hold.
+        final message = _message()
+          ..attachments.add(StreamAttachment(Stream.value(Uint8List(20000000)), 'a/b'));
+        await expectLater(
+            send(message, config, timeout: timeout), throwsA(isA<TimeoutException>()));
+      }, timeout: const Timeout(Duration(seconds: 10)));
+    }
+  });
+
   group('PersistentConnection', () {
     test('validates the message before connecting', () async {
       final server = _ScriptedServer();
