@@ -63,16 +63,15 @@ Future<ServerResponse> _doAuthLogin(Connection c) async {
   var username = c.server.username!;
   var password = c.server.password!;
 
-  // 'Username:' in base64 is: VXN...
-  await c.send('AUTH LOGIN', acceptedRespCodes: ['334'], expect: 'VXNlcm5hbWU6');
-  // 'Password:' in base64 is: UGF...
-  await c.send(convert.base64.encode(username.codeUnits),
-      acceptedRespCodes: ['334'], expect: 'UGFzc3dvcmQ6', private: true);
-  var loginResp =
-      await c.send(convert.base64.encode(password.codeUnits), acceptedRespCodes: [], private: true);
+  await c.send('AUTH LOGIN', acceptedRespCodes: ['334']);
+  await c.send(_encodeCredential(username), acceptedRespCodes: ['334'], private: true);
+  var loginResp = await c.send(_encodeCredential(password), acceptedRespCodes: [], private: true);
 
   return loginResp!;
 }
+
+// AUTH LOGIN doesn't define a charset. Use UTF-8, like AUTH PLAIN (rfc4616).
+String _encodeCredential(String value) => convert.base64.encode(convert.utf8.encode(value));
 
 Future<ServerResponse> _doAuthPlain(Connection c) async {
   var digest = _getPlainDigest(c.server.username!, c.server.password!);

@@ -1,5 +1,7 @@
 import 'package:meta/meta.dart';
 
+final _whitespace = RegExp(r'\s+');
+
 @visibleForTesting
 Capabilities capabilitiesForTesting(
     {bool startTls = false,
@@ -61,19 +63,23 @@ class Capabilities {
     var binaryMime = false;
 
     for (var cap in capabilities) {
-      if (cap.contains('STARTTLS')) {
-        startTls = true;
-      } else if (cap.contains('SMTPUTF8')) {
-        smtpUtf8 = true;
-      } else if (cap.startsWith('AUTH ')) {
-        var authMethods = cap.split(' ').skip(1); // First is 'AUTH'
-        plain = authMethods.contains('PLAIN');
-        login = authMethods.contains('LOGIN');
-        xoauth2 = authMethods.contains('XOAUTH2');
-      } else if (cap.contains('CHUNKING')) {
-        chunking = true;
-      } else if (cap.contains('BINARYMIME')) {
-        binaryMime = true;
+      // rfc5321 4.1.1.1: every line is a keyword followed by parameters. The
+      // first line is the domain of the server, which could contain keywords.
+      final words = cap.trim().split(_whitespace);
+      switch (words.first) {
+        case 'STARTTLS':
+          startTls = true;
+        case 'SMTPUTF8':
+          smtpUtf8 = true;
+        case 'AUTH':
+          // Some servers send more than one AUTH line.
+          plain |= words.contains('PLAIN');
+          login |= words.contains('LOGIN');
+          xoauth2 |= words.contains('XOAUTH2');
+        case 'CHUNKING':
+          chunking = true;
+        case 'BINARYMIME':
+          binaryMime = true;
       }
     }
 
