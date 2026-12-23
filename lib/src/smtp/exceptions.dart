@@ -20,7 +20,10 @@ class SmtpClientAuthenticationException extends MailerException {
 /// This exception is thrown when the server unexpectedly returns a response
 /// code which differs to our accepted response codes (usually 2xx).
 class SmtpClientCommunicationException extends MailerException {
-  SmtpClientCommunicationException(super.message);
+  /// The response code of the server, or null if there was no valid response.
+  final String? responseCode;
+
+  SmtpClientCommunicationException(super.message, {this.responseCode});
 }
 
 /// This exception is thrown when no secure connection can be established

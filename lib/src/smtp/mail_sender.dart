@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:logging/logging.dart';
 import 'validator.dart';
@@ -17,6 +18,18 @@ class _MailSendTask {
   late Completer<SendReport?> completer;
 }
 
+bool _isConnectionLost(Object error) => switch (error) {
+      IOException() || TimeoutException() => true,
+      // rfc5321 3.8: The server sends 421 before it closes the connection.
+      SmtpClientCommunicationException(:final responseCode) =>
+        responseCode == null || responseCode == '421',
+      _ => false,
+    };
+
+/// Sends messages one after another on the same connection.
+///
+/// If the server has closed the connection in the meantime, e.g. because it was
+/// idle, the next message is sent on a new one.
 class PersistentConnection {
   Connection? _connection;
 
@@ -37,8 +50,7 @@ class PersistentConnection {
           return;
         }
 
-        _connection ??= await client.connect(smtpServer, timeout);
-        var report = await _send(task.message!, _connection!, timeout);
+        var report = await _sendOrReconnect(task.message!, smtpServer, timeout);
         task.completer.complete(report);
       } catch (e, stackTrace) {
         final failedConnection = _connection;
@@ -84,6 +96,29 @@ class PersistentConnection {
     } finally {
       await mailSendTasksController.close();
     }
+  }
+
+  /// Sends [message] on the open connection, or on a new one if there is none.
+  ///
+  /// Servers close idle connections. We only notice this when we use the
+  /// connection again, and then send the message on a new connection. This is
+  /// only done if the server hasn't accepted the first command (`MAIL FROM`).
+  /// Later the message might already have been sent.
+  Future<SendReport> _sendOrReconnect(
+      Message message, SmtpServer smtpServer, Duration? timeout) async {
+    final reused = _connection;
+    if (reused != null) {
+      try {
+        return await _send(message, reused, timeout);
+      } catch (e) {
+        if (reused.transactionStarted || !_isConnectionLost(e)) rethrow;
+        _logger.fine('Reconnecting, because the connection was closed: $e');
+        _connection = null;
+        await reused.abort();
+      }
+    }
+    final connection = _connection = await client.connect(smtpServer, timeout);
+    return _send(message, connection, timeout);
   }
 }
 
