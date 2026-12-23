@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:logging/logging.dart';
 import 'validator.dart';
@@ -17,6 +18,18 @@ class _MailSendTask {
   late Completer<SendReport?> completer;
 }
 
+bool _isConnectionLost(Object error) => switch (error) {
+      IOException() || TimeoutException() => true,
+      // rfc5321 3.8: The server sends 421 before it closes the connection.
+      SmtpClientCommunicationException(:final responseCode) =>
+        responseCode == null || responseCode == '421',
+      _ => false,
+    };
+
+/// Sends messages one after another on the same connection.
+///
+/// If the server has closed the connection in the meantime, e.g. because it was
+/// idle, the next message is sent on a new one.
 class PersistentConnection {
   Connection? _connection;
 
@@ -37,17 +50,12 @@ class PersistentConnection {
           return;
         }
 
-        _connection ??= await client.connect(smtpServer, timeout);
-        var report = await _send(task.message!, _connection!, timeout);
+        var report = await _sendOrReconnect(task.message!, smtpServer, timeout);
         task.completer.complete(report);
       } catch (e, stackTrace) {
         final failedConnection = _connection;
         _connection = null;
-        try {
-          await failedConnection?.abort();
-        } catch (_) {
-          // Cleanup must not replace the original send failure.
-        }
+        await failedConnection?.abort();
         _logger.fine('Completing with error: $e');
         task.completer.completeError(e, stackTrace);
       }
@@ -92,6 +100,29 @@ class PersistentConnection {
       await mailSendTasksController.close();
     }
   }
+
+  /// Sends [message] on the open connection, or on a new one if there is none.
+  ///
+  /// Servers close idle connections. We only notice this when we use the
+  /// connection again, and then send the message on a new connection. This is
+  /// only done if the server hasn't accepted the first command (`MAIL FROM`).
+  /// Later the message might already have been sent.
+  Future<SendReport> _sendOrReconnect(
+      Message message, SmtpServer smtpServer, Duration? timeout) async {
+    final reused = _connection;
+    if (reused != null) {
+      try {
+        return await _send(message, reused, timeout);
+      } catch (e) {
+        if (reused.transactionStarted || !_isConnectionLost(e)) rethrow;
+        _logger.fine('Reconnecting, because the connection was closed: $e');
+        _connection = null;
+        await reused.abort();
+      }
+    }
+    final connection = _connection = await client.connect(smtpServer, timeout);
+    return _send(message, connection, timeout);
+  }
 }
 
 /// Throws following exceptions:
@@ -106,12 +137,21 @@ class PersistentConnection {
 Future<SendReport> send(Message message, SmtpServer smtpServer, {Duration? timeout}) async {
   _validate(message);
   final connection = await client.connect(smtpServer, timeout);
+  final SendReport sendReport;
   try {
-    final sendReport = await _send(message, connection, timeout);
-    return sendReport;
-  } finally {
+    sendReport = await _send(message, connection, timeout);
+  } on MailerException {
+    // The server rejected a command, but still accepts others: send QUIT.
     await client.close(connection);
+    rethrow;
+  } catch (_) {
+    // We might have failed inside the message data, where QUIT would become
+    // part of the message.
+    await connection.abort();
+    rethrow;
   }
+  await client.close(connection);
+  return sendReport;
 }
 
 /// Convenience method for testing SmtpServer configuration.

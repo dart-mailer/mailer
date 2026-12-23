@@ -152,6 +152,8 @@ await connection.send(message2);
 await connection.close();
 ```
 
+If the server closes the connection because it was idle, the next message is sent on a new one.
+
 Like `send`, `PersistentConnection.send` validates every message and throws a
 `SmtpMessageValidationException` if it is invalid.
 

@@ -159,20 +159,27 @@ Future<Connection> connect(SmtpServer smtpServer, Duration? timeout) async {
     // Authenticate
     await _doAuthentication(c);
     return c;
-  } catch (e) {
-    await c.close();
+  } catch (_) {
+    await c.abort();
     rethrow;
   }
 }
 
+/// Sends QUIT and closes the connection.
+///
+/// Never throws: When we get here the server has already accepted or rejected
+/// the message, and a connection which can't be closed cleanly (e.g. because
+/// the server closed it first) doesn't change that.
 Future<void> close(Connection? connection) async {
   if (connection == null) {
     return;
   }
   try {
     await connection.send('QUIT', waitForResponse: false);
-  } finally {
-    await connection.close();
+    await connection.close().timeout(connection.timeout);
+  } catch (e) {
+    _logger.fine('Ignoring error while closing the connection: $e');
+    await connection.abort();
   }
 }
 
@@ -205,8 +212,10 @@ Future<List<RejectedRecipient>> sendSingleMessage(
   // 'From: ' header!)
   var smtpUtf8 = capabilities.smtpUtf8;
   var binaryMime = capabilities.binaryMime && capabilities.chunking;
+  c.transactionStarted = false;
   await c.send('MAIL FROM:$envelopeFrom${smtpUtf8 ? ' SMTPUTF8' : ''}'
       '${binaryMime ? ' BODY=BINARYMIME' : ''}');
+  c.transactionStarted = true;
 
   // Give the server all recipients.
   final rejected = <RejectedRecipient>[];
