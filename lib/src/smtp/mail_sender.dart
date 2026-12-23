@@ -10,6 +10,7 @@ import 'connection.dart';
 import 'smtp_client.dart' as client;
 
 final Logger _logger = Logger('mailer_sender');
+final _controlCharacters = RegExp(r'[\x00-\x1F\x7F-\x9F\u2028\u2029]');
 
 class _MailSendTask {
   // If [message] is `null` close connection.
@@ -179,8 +180,11 @@ Future<void> checkCredentials(SmtpServer smtpServer, {Duration? timeout}) async 
 void _validate(Message message) {
   var validationProblems = validate(message);
   if (validationProblems.isNotEmpty) {
-    _logger.severe('Message validation error: '
-        '${validationProblems.map((p) => p.msg).join('|')}');
+    // The rejected values are part of the messages. Don't let them forge log
+    // entries.
+    final problems = validationProblems.map((p) => p.msg).join('|');
+    _logger
+        .severe('Message validation error: ${problems.replaceAll(_controlCharacters, '\uFFFD')}');
     throw SmtpMessageValidationException('Invalid message.', validationProblems);
   }
 }
