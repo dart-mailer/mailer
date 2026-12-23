@@ -121,7 +121,7 @@ The library validates addresses before sending. By default, it uses a simple che
 
 **Validating user input (recommended):**
 ```dart
-import 'package:mailer/src/core/address_validator.dart';
+import 'package:mailer/mailer.dart';
 
 final validator = PracticalAddressValidator();
 final address = Address('test@example.com');

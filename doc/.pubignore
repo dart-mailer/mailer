@@ -1,0 +1,3 @@
+# Not needed by users of the package, but more than 1 MB.
+/gmail_xoauth2/screenshots/
+/rfc*.txt
