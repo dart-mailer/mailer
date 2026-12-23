@@ -1,10 +1,4 @@
-import 'dart:async';
-import 'dart:convert' as convert;
-
 const String eol = '\r\n';
-
-List<int> to8(String s) => convert.utf8.encode(s);
-final List<int> eol8 = to8(eol);
 
 bool _isMultiByteContinuationByte(int b) {
   // MultiByte continuation bytes are 0b10XXXXXX.
@@ -65,51 +59,4 @@ Iterable<List<int>> split(List<int> data, int maxLength, {bool avoidUtf8Cut = tr
     yield data.sublist(start, e);
     start = e;
   }
-}
-
-Stream<List<int>> _splitS(Stream<List<int>> dataS, int maxLength) {
-  var currentLineLength = 0;
-  var insertEol = false;
-
-  var sc = StreamController<List<int>>();
-  void processData(List<int> data) {
-    if (data.length + currentLineLength > maxLength) {
-      // calculate target length.
-      // We want to fill up the current line, but we also want to avoid
-      // very small chunks.
-      var targetLength = maxLength ~/ 2;
-      if (targetLength + currentLineLength > maxLength) {
-        targetLength = maxLength - currentLineLength;
-      }
-      // Recursive call.
-      // We need to split the data into smaller chunks and process them.
-      // We don't care about utf8 splitting here.
-      // The recursive call will handle the logic of adding the EOL.
-      split(data, targetLength, avoidUtf8Cut: false).forEach(processData);
-    } else if (data.length + currentLineLength == maxLength) {
-      if (insertEol) sc.add(eol8);
-      sc.add(data);
-      currentLineLength = 0;
-      insertEol = true;
-    } else {
-      // We are still below maxLength
-      if (insertEol) sc.add(eol8);
-      insertEol = false;
-
-      sc.add(data);
-      currentLineLength += data.length;
-    }
-  }
-
-  dataS.listen(processData).onDone(() => sc.close());
-  return sc.stream;
-}
-
-class StreamSplitter extends StreamTransformerBase<List<int>, List<int>> {
-  final int maxLength;
-
-  StreamSplitter([this.maxLength = 76]);
-
-  @override
-  Stream<List<int>> bind(Stream<List<int>> stream) => _splitS(stream, maxLength);
 }
