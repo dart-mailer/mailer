@@ -392,7 +392,7 @@ void main() {
       expect(codes(m), contains('ENV_TO_EMPTY'));
     });
 
-    test('rejects folded SMTP commands accepted by StrictAddressValidator', () {
+    test('rejects SMTP commands inside of comments', () {
       const address = 'victim(comment\r\nNOOP\r\n)@example.com';
       final m = message()
         ..validator = const StrictAddressValidator()
@@ -473,6 +473,34 @@ void main() {
         ..recipients = ['a\n\uDC00@example.com'];
       expect(codes(m), containsAll(['TO_ADDRESS', 'INVALID_HEADER']));
     });
+  });
+
+  group('StrictAddressValidator line breaks', () {
+    const validator = StrictAddressValidator();
+
+    for (final address in [
+      'bob@example.com\r\n',
+      'bob\r\n@example.com',
+      '"bob\r\nx-injected: yes"@example.com',
+      'bob@[127.0.0.1\r\n]',
+      'bob(\r\nx-injected: yes)@example.com',
+      '"bob\n smith"@example.com',
+      '"bob\x00"@example.com',
+    ]) {
+      test('rejects ${jsonEncode(address)}', () {
+        expect(validator.validate(Address(address)), isFalse);
+      });
+    }
+
+    for (final address in [
+      'bob@example.com\r\n (Support)',
+      '"bob\r\n smith"@example.com',
+      '"bob\tsmith"@example.com',
+    ]) {
+      test('accepts folding whitespace: ${jsonEncode(address)}', () {
+        expect(validator.validate(Address(address)), isTrue);
+      });
+    }
   });
 
   group('Validator comparison', () {
