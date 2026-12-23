@@ -177,9 +177,15 @@ class Connection {
   }
 
   /// Abandon a failed transaction without flushing data or sending QUIT.
+  ///
+  /// Never throws, so that it can't replace the original failure.
   Future<void> abort() async {
     _socket?.destroy();
-    if (_socketIn != null) await _socketIn!.cancel(immediate: true);
+    try {
+      await _socketIn?.cancel(immediate: true);
+    } catch (e) {
+      _logger.fine('Ignoring error while aborting the connection: $e');
+    }
   }
 
   void _setSocketIn() {
@@ -191,7 +197,6 @@ class Connection {
 
   void verifySecuredConnection() {
     if (!server.allowInsecure && !isSecure) {
-      _socket!.close();
       throw SmtpUnsecureException('Aborting because connection is not secure');
     }
   }
