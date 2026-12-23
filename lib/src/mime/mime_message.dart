@@ -10,7 +10,7 @@ class MimeMessage {
   // Possibly throws.
   MimeMessage(this._message) {
     _headers = _buildHeaders(_message!);
-    _content = MultipartMixed(_message!, _headers);
+    _content = MultipartMixed(_message, _headers);
   }
 
   /// The envelope recipients.
@@ -22,9 +22,9 @@ class MimeMessage {
 
     if (envelopeTos.isEmpty) {
       envelopeTos = [
-        ..._message!.recipientsAsAddresses,
-        ..._message!.ccsAsAddresses,
-        ..._message!.bccsAsAddresses
+        ..._message.recipientsAsAddresses,
+        ..._message.ccsAsAddresses,
+        ..._message.bccsAsAddresses
       ].map((a) => a.mailAddress);
     }
     return envelopeTos.map((a) => a == null ? null : Address(a).encodedAddress);
@@ -34,7 +34,7 @@ class MimeMessage {
   ///
   /// The domain is converted to punycode (IDNA), the local part is kept as is.
   String get envelopeFrom =>
-      Address(_message!.envelopeFrom ?? _message!.fromAsAddress.mailAddress).encodedAddress;
+      Address(_message!.envelopeFrom ?? _message.fromAsAddress.mailAddress).encodedAddress;
 
   /// Whether the message can only be transported with SMTPUTF8 (rfc6531).
   ///

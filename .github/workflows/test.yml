@@ -39,3 +39,25 @@ jobs:
       - name: Publish Dry Run
         # This ensures every PR is actually "publishable" to pub.dev
         run: dart pub publish --dry-run
+
+  # The oldest version we support, see pubspec.yaml.
+  minimum-sdk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: 3.7.2
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Analyze library
+        run: dart analyze --fatal-infos lib
+
+      - name: Run tests
+        run: dart test

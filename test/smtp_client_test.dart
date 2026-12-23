@@ -404,7 +404,7 @@ void main() {
   group('PersistentConnection', () {
     test('validates the message before connecting', () async {
       final server = _ScriptedServer();
-      await server.start((_, __, ___) {});
+      await server.start((_, _, _) {});
       final connection = PersistentConnection(server.config);
       try {
         final message = _message()
