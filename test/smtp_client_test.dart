@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:mailer/mailer.dart';
 import 'package:mailer/smtp_server.dart';
@@ -37,6 +38,11 @@ class _RecordingConnection extends Connection {
   @override
   Future<void> sendStream(Stream<List<int>> stream) => stream.drain<void>();
 }
+
+/// SO_LINGER with a timeout of 0: closing the socket resets the connection.
+RawSocketOption get _lingerZero => Platform.isMacOS
+    ? RawSocketOption(0xffff, 0x80, Uint8List.fromList([1, 0, 0, 0, 0, 0, 0, 0]))
+    : RawSocketOption(1, 13, Uint8List.fromList([1, 0, 0, 0, 0, 0, 0, 0]));
 
 /// A loopback smtp server which answers every received line with [respond].
 class _ScriptedServer {
@@ -194,6 +200,61 @@ void main() {
       final response = await connection.send('NOOP');
       expect(response!.responseCode, '250');
       expect(response.responseLines, ['']);
+    });
+  });
+
+  group('closing the connection', () {
+    late _ScriptedServer server;
+
+    /// Answers the first line starting with [command] with [answer] and then
+    /// resets the connection, without waiting for QUIT.
+    Future<void> startResetting(String command, String answer) async {
+      server = _ScriptedServer();
+      await server.start((peer, line, _) async {
+        if (line.startsWith(command)) {
+          peer.write(answer);
+          await peer.flush();
+          peer.setRawOption(_lingerZero);
+          peer.destroy();
+        } else if (line.startsWith('EHLO')) {
+          peer.write('250 localhost\r\n');
+        } else if (line == 'DATA') {
+          peer.write('354 ready\r\n');
+        } else if (line.startsWith('MAIL') || line.startsWith('RCPT')) {
+          peer.write('250 OK\r\n');
+        }
+      });
+    }
+
+    tearDown(() => server.stop());
+
+    test('a reset after the message was accepted is not a send failure', () async {
+      await startResetting('.', '250 queued\r\n');
+      expect(await send(_message(), server.config), isA<SendReport>());
+
+      final connection = PersistentConnection(server.config);
+      expect(await connection.send(_message()), isA<SendReport>());
+      await connection.close();
+    });
+
+    test('a reset does not hide the response of the server', () async {
+      await startResetting('MAIL', '552 too big\r\n');
+      await expectLater(
+          send(_message(), server.config),
+          throwsA(isA<SmtpClientCommunicationException>()
+              .having((e) => e.message, 'message', contains('552 too big'))));
+    });
+
+    test('QUIT is sent after a rejected command', () async {
+      server = _ScriptedServer();
+      await server.start((peer, line, _) {
+        if (line.startsWith('EHLO')) peer.write('250 localhost\r\n');
+        if (line.startsWith('MAIL')) peer.write('550 rejected\r\n');
+      });
+      await expectLater(
+          send(_message(), server.config), throwsA(isA<SmtpClientCommunicationException>()));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(server.commands.last, 'QUIT');
     });
   });
 

@@ -43,11 +43,7 @@ class PersistentConnection {
       } catch (e, stackTrace) {
         final failedConnection = _connection;
         _connection = null;
-        try {
-          await failedConnection?.abort();
-        } catch (_) {
-          // Cleanup must not replace the original send failure.
-        }
+        await failedConnection?.abort();
         _logger.fine('Completing with error: $e');
         task.completer.completeError(e, stackTrace);
       }
@@ -100,12 +96,21 @@ class PersistentConnection {
 Future<SendReport> send(Message message, SmtpServer smtpServer, {Duration? timeout}) async {
   _validate(message);
   final connection = await client.connect(smtpServer, timeout);
+  final SendReport sendReport;
   try {
-    final sendReport = await _send(message, connection, timeout);
-    return sendReport;
-  } finally {
+    sendReport = await _send(message, connection, timeout);
+  } on MailerException {
+    // The server rejected a command, but still accepts others: send QUIT.
     await client.close(connection);
+    rethrow;
+  } catch (_) {
+    // We might have failed inside the message data, where QUIT would become
+    // part of the message.
+    await connection.abort();
+    rethrow;
   }
+  await client.close(connection);
+  return sendReport;
 }
 
 /// Convenience method for testing SmtpServer configuration.

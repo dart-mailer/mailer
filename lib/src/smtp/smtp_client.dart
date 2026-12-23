@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert' as convert;
 import 'dart:io';
 
+import 'package:logging/logging.dart';
+
 import '../../smtp_server.dart';
 
 import '../core/message.dart';
@@ -11,6 +13,8 @@ import 'exceptions.dart';
 import '../mime/mime.dart';
 import 'buffering_stream_transformer.dart';
 import 'smtp_path.dart';
+
+final _logger = Logger('smtp_client');
 
 /// Returns if ehlo was successful.
 Future<bool> _doEhlo(Connection c, String clientName) async {
@@ -154,20 +158,27 @@ Future<Connection> connect(SmtpServer smtpServer, Duration? timeout) async {
     // Authenticate
     await _doAuthentication(c);
     return c;
-  } catch (e) {
-    await c.close();
+  } catch (_) {
+    await c.abort();
     rethrow;
   }
 }
 
+/// Sends QUIT and closes the connection.
+///
+/// Never throws: When we get here the server has already accepted or rejected
+/// the message, and a connection which can't be closed cleanly (e.g. because
+/// the server closed it first) doesn't change that.
 Future<void> close(Connection? connection) async {
   if (connection == null) {
     return;
   }
   try {
     await connection.send('QUIT', waitForResponse: false);
-  } finally {
-    await connection.close();
+    await connection.close().timeout(connection.timeout);
+  } catch (e) {
+    _logger.fine('Ignoring error while closing the connection: $e');
+    await connection.abort();
   }
 }
 
