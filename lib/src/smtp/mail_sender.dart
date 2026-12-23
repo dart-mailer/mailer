@@ -61,14 +61,13 @@ class PersistentConnection {
   /// [SmtpClientCommunicationException],
   /// [SocketException]     // Connection dropped
   /// [SmtpMessageValidationException]
+  /// [StateError]          // [close] has already been called
   /// Please report other exceptions you encounter.
-  ///
-  /// Throws a [StateError] if [close] has already been called.
   Future<SendReport> send(Message message) async {
+    _validate(message);
     // The queue is still processed while we are closing. A message which is
     // added now would open a new connection, which is never closed.
     if (_closing != null) throw StateError('PersistentConnection is closed');
-    _validate(message);
     _logger.finer('Adding message to mailSendQueue');
     var mailTask = _MailSendTask()
       ..message = message
