@@ -86,6 +86,10 @@ void main() async {
 }
 ```
 
+If the server only rejects some of the recipients, the message is sent to the others.
+Check `sendReport.rejectedRecipients` to find out which addresses were rejected.
+If all recipients are rejected, `send` throws an exception.
+
 ### Advanced Usage
 
 #### Attachments and Inline Images

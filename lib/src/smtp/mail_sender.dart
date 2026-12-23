@@ -54,6 +54,9 @@ class PersistentConnection {
     }).listen((_) {});
   }
 
+  /// If the server only rejects some recipients, the message is sent to the
+  /// others. See [SendReport.rejectedRecipients].
+  ///
   /// Throws following exceptions:
   /// [SmtpClientAuthenticationException],
   /// [SmtpUnsecureException],
@@ -97,6 +100,9 @@ class PersistentConnection {
 /// [SocketException]
 /// [SmtpMessageValidationException]
 /// Please report other exceptions you encounter.
+///
+/// If the server only rejects some recipients, the message is sent to the
+/// others. See [SendReport.rejectedRecipients].
 Future<SendReport> send(Message message, SmtpServer smtpServer, {Duration? timeout}) async {
   _validate(message);
   final connection = await client.connect(smtpServer, timeout);
@@ -139,8 +145,9 @@ void _validate(Message message) {
 Future<SendReport> _send(Message message, Connection connection, Duration? timeout) async {
   final messageSendStart = DateTime.now();
   DateTime messageSendEnd;
+  final List<RejectedRecipient> rejected;
   try {
-    await client.sendSingleMessage(message, connection, timeout);
+    rejected = await client.sendSingleMessage(message, connection, timeout);
     messageSendEnd = DateTime.now();
   } catch (e) {
     _logger.warning('Could not send mail.', e);
@@ -148,5 +155,6 @@ Future<SendReport> _send(Message message, Connection connection, Duration? timeo
   }
   // If sending the message was successful we had to open a connection and
   // `connection.connectionOpenStart` can no longer be null.
-  return SendReport(message, connection.connectionOpenStart!, messageSendStart, messageSendEnd);
+  return SendReport(message, connection.connectionOpenStart!, messageSendStart, messageSendEnd,
+      rejectedRecipients: rejected);
 }
