@@ -17,16 +17,12 @@ SmtpServer gmailXoauth2(String token) => SmtpServer('smtp.gmail.com', xoauth2Tok
 /// `https://mail.google.com/`.
 ///
 /// [1]: https://developers.google.com/gmail/imap/xoauth2-protocol#the_sasl_xoauth2_mechanism
-SmtpServer gmailSaslXoauth2(
-  String userEmail,
-  String accessToken,
-) =>
-    SmtpServer(
-      'smtp.gmail.com',
-      xoauth2Token: _formatXoauth2Token(userEmail, accessToken),
-      ssl: true,
-      port: 465,
-    );
+SmtpServer gmailSaslXoauth2(String userEmail, String accessToken) => SmtpServer(
+  'smtp.gmail.com',
+  xoauth2Token: _formatXoauth2Token(userEmail, accessToken),
+  ssl: true,
+  port: 465,
+);
 
 /// Send through GSuite gmail relay with [SASL XOAUTH2][1] authentication.
 ///
@@ -46,23 +42,14 @@ SmtpServer gmailSaslXoauth2(
 /// [2]: https://support.google.com/a/answer/176600?hl=en
 /// [3]: https://support.google.com/a/answer/162106?hl=en
 /// [4]: https://developers.google.com/identity/protocols/oauth2/service-account#delegatingauthority
-SmtpServer gmailRelaySaslXoauth2(
-  String userEmail,
-  String accessToken,
-) =>
-    SmtpServer(
-      'smtp-relay.gmail.com',
-      xoauth2Token: _formatXoauth2Token(userEmail, accessToken),
-      ssl: true,
-      port: 465,
-    );
+SmtpServer gmailRelaySaslXoauth2(String userEmail, String accessToken) => SmtpServer(
+  'smtp-relay.gmail.com',
+  xoauth2Token: _formatXoauth2Token(userEmail, accessToken),
+  ssl: true,
+  port: 465,
+);
 
 /// Format in compliance with:
 /// https://developers.google.com/gmail/imap/xoauth2-protocol#the_sasl_xoauth2_mechanism
-String _formatXoauth2Token(
-  String userEmail,
-  String accessToken,
-) =>
-    ascii.fuse(base64).encode(
-          'user=$userEmail\u0001auth=Bearer $accessToken\u0001\u0001',
-        );
+String _formatXoauth2Token(String userEmail, String accessToken) =>
+    ascii.fuse(base64).encode('user=$userEmail\u0001auth=Bearer $accessToken\u0001\u0001');

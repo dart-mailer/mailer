@@ -51,8 +51,9 @@ class Base64ContentEncoder extends ContentEncoder {
     for (var start = 0; start < encoded.length; start += maxBase64LineLength) {
       if (!first || start > 0) lines.add(_eol);
       final end = start + maxBase64LineLength;
-      lines.add(convert.ascii
-          .encode(encoded.substring(start, end < encoded.length ? end : encoded.length)));
+      lines.add(
+        convert.ascii.encode(encoded.substring(start, end < encoded.length ? end : encoded.length)),
+      );
     }
     return lines.takeBytes();
   }

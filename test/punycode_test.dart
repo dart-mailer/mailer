@@ -125,8 +125,11 @@ void main() {
 
       // With NFC normalization, both forms produce the SAME Punycode output.
       // This is the correct IDNA behavior.
-      expect(nfcAddress.encodedAddress, equals(nfdAddress.encodedAddress),
-          reason: 'With NFC normalization, NFC and NFD should produce identical Punycode');
+      expect(
+        nfcAddress.encodedAddress,
+        equals(nfdAddress.encodedAddress),
+        reason: 'With NFC normalization, NFC and NFD should produce identical Punycode',
+      );
 
       // Both should be valid Punycode
       expect(nfcAddress.encodedAddress, contains('xn--'));
@@ -143,8 +146,11 @@ void main() {
       final nfdAddress = Address('user@$nfdDomain');
 
       // With NFC normalization, both forms produce the SAME Punycode.
-      expect(nfcAddress.encodedAddress, equals(nfdAddress.encodedAddress),
-          reason: 'With NFC normalization, NFC and NFD should produce identical Punycode');
+      expect(
+        nfcAddress.encodedAddress,
+        equals(nfdAddress.encodedAddress),
+        reason: 'With NFC normalization, NFC and NFD should produce identical Punycode',
+      );
     });
 
     test('Complex combining characters', () {

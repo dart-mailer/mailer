@@ -115,14 +115,16 @@ Future<void> _doAuthentication(Connection c) async {
       loginResp = await _doAuthPlain(c);
     } else {
       throw SmtpClientCommunicationException(
-          'The server does not support LOGIN or PLAIN authentication method.');
+        'The server does not support LOGIN or PLAIN authentication method.',
+      );
     }
   } else if (c.server.xoauth2Token != null) {
     if (c.capabilities.authXoauth2) {
       loginResp = await _doAuthXoauth2(c);
     } else {
       throw SmtpClientCommunicationException(
-          'The server does not support XOAUTH2 authentication method.');
+        'The server does not support XOAUTH2 authentication method.',
+      );
     }
   }
 
@@ -195,8 +197,12 @@ Future<void> close(Connection? connection) async {
 /// [SmtpClientCommunicationException],
 /// [SmtpUnsecureException],
 /// [SocketException],
-Future<List<RejectedRecipient>> sendSingleMessage(Message? message, Connection c, Duration? timeout,
-    {bool allowRejectedRecipients = false}) async {
+Future<List<RejectedRecipient>> sendSingleMessage(
+  Message? message,
+  Connection c,
+  Duration? timeout, {
+  bool allowRejectedRecipients = false,
+}) async {
   var irMessage = MimeMessage(message);
   // Validate every path before issuing even the first envelope command.
   final envelopeFrom = smtpPath(irMessage.envelopeFrom, allowNull: true);
@@ -205,45 +211,59 @@ Future<List<RejectedRecipient>> sendSingleMessage(Message? message, Connection c
   // Only use extensions which can't break delivery further down the route.
   // A relay can't forward SMTPUTF8 or BINARYMIME messages to servers that
   // don't support these extensions, and bounces them.
-  var capabilities = c.capabilities
-      .restrict(smtpUtf8: irMessage.requiresSmtpUtf8, binaryMime: c.server.useBinaryMime);
+  var capabilities = c.capabilities.restrict(
+    smtpUtf8: irMessage.requiresSmtpUtf8,
+    binaryMime: c.server.useBinaryMime,
+  );
 
   // Tell the server the envelope from address (might be different to the
   // 'From: ' header!)
   var smtpUtf8 = capabilities.smtpUtf8;
   var binaryMime = capabilities.binaryMime && capabilities.chunking;
   c.transactionStarted = false;
-  await c.send('MAIL FROM:$envelopeFrom${smtpUtf8 ? ' SMTPUTF8' : ''}'
-      '${binaryMime ? ' BODY=BINARYMIME' : ''}');
+  await c.send(
+    'MAIL FROM:$envelopeFrom${smtpUtf8 ? ' SMTPUTF8' : ''}'
+    '${binaryMime ? ' BODY=BINARYMIME' : ''}',
+  );
   c.transactionStarted = true;
 
   // Give the server all recipients.
   final rejected = <RejectedRecipient>[];
   for (final path in envelopeTos) {
-    final response = (await c.send('RCPT TO:$path',
-        acceptedRespCodes: allowRejectedRecipients ? null : const ['2']))!;
+    final response =
+        (await c.send(
+          'RCPT TO:$path',
+          acceptedRespCodes: allowRejectedRecipients ? null : const ['2'],
+        ))!;
     if (response.responseCode.startsWith('2')) continue;
 
-    final recipient = RejectedRecipient(path.substring(1, path.length - 1), response.responseCode,
-        response.responseLines.join('\n'));
+    final recipient = RejectedRecipient(
+      path.substring(1, path.length - 1),
+      response.responseCode,
+      response.responseLines.join('\n'),
+    );
     // rfc5321 3.8: The server is closing the connection.
     if (response.responseCode == '421') {
-      throw SmtpClientCommunicationException('The server closed the connection:\n$recipient',
-          responseCode: response.responseCode);
+      throw SmtpClientCommunicationException(
+        'The server closed the connection:\n$recipient',
+        responseCode: response.responseCode,
+      );
     }
     _logger.warning('The server rejected a recipient: $recipient');
     rejected.add(recipient);
   }
   if (rejected.length == envelopeTos.length) {
     throw SmtpClientCommunicationException(
-        'The server rejected all recipients:\n${rejected.join('\n')}');
+      'The server rejected all recipients:\n${rejected.join('\n')}',
+    );
   }
 
   // Finally send the actual mail.
   if (capabilities.chunking) {
     // STREAMING via BDAT
-    await for (var chunk
-        in irMessage.data(capabilities).transform(BufferingStreamTransformer(64 * 1024))) {
+    await for (var chunk in irMessage
+        .data(capabilities)
+        .transform(BufferingStreamTransformer(64 * 1024))) {
       await c.send('BDAT ${chunk.length}', acceptedRespCodes: [], waitForResponse: false);
       await c.sendStream(Stream.value(chunk));
       await c.send('', acceptedRespCodes: ['2']);

@@ -29,8 +29,13 @@ final defaultFromRegExp = e('Name <test1@test.com>');
 final defaultText = 'utf8😀t';
 final defaultHtml = 'utf8😀h';
 
-String mailRegExpTextAndHtml(String subject,
-    {String? text, String? html, String? fromHeader, String? dateHeader}) {
+String mailRegExpTextAndHtml(
+  String subject, {
+  String? text,
+  String? html,
+  String? fromHeader,
+  String? dateHeader,
+}) {
   return '^${dateHeader ?? ''}' // if the date header is specified it comes before the subject.
       'subject: $subject\r\n'
       'from: ${fromHeader ?? defaultFromRegExp}\r\n${e('to: test2@test.com\r\n')}${dateHeader != null ? '' : defaultDateHeader}' // if not the date header comes after the to header
@@ -49,13 +54,20 @@ class TestAttachment {
 }
 
 String mailRegExpTextHtmlAndInlineAttachments(
-    String subject, List<TestAttachment> inlineAttachments, List<TestAttachment> attachments,
-    {String? text, String? html, String? fromHeader}) {
-  var result = '^'
+  String subject,
+  List<TestAttachment> inlineAttachments,
+  List<TestAttachment> attachments, {
+  String? text,
+  String? html,
+  String? fromHeader,
+}) {
+  var result =
+      '^'
       'subject: $subject\r\n'
       'from: ${fromHeader ?? defaultFromRegExp}\r\n${e('to: test2@test.com\r\n')}$defaultDateHeader$messageIdHeader${e('x-mailer: Dart Mailer library\r\n')}${e('mime-version: 1.0\r\n')}$contentTypeHeaderMixed${e('\r\n')}$boundaryMixed$contentTypeHeaderAlternative${e('\r\n')}$boundaryAlternative${e('content-type: text/plain; charset=utf-8\r\n')}${e('content-transfer-encoding: base64\r\n')}${e('\r\n')}${text ?? e('dXRmOPCfmIB0DQo=')}\r\n${e('\r\n')}$boundaryAlternative$contentTypeHeaderRelated${e('\r\n')}$boundaryRelated${e('content-type: text/html; charset=utf-8\r\n')}${e('content-transfer-encoding: base64\r\n')}${e('\r\n')}${html ?? e('dXRmOPCfmIBoDQo=')}\r\n${e('\r\n')}';
   for (var a in inlineAttachments) {
-    result += boundaryRelated +
+    result +=
+        boundaryRelated +
         e('content-type: ${a.type}\r\n') +
         e('content-transfer-encoding: base64\r\n') +
         e('content-disposition: ${a.disposition}\r\n') +
@@ -67,7 +79,8 @@ String mailRegExpTextHtmlAndInlineAttachments(
   result += boundaryEndRelated + e('\r\n');
   result += boundaryEndAlternative + e('\r\n');
   for (var a in attachments) {
-    result += boundaryMixed +
+    result +=
+        boundaryMixed +
         e('content-type: ${a.type}\r\n') +
         e('content-transfer-encoding: base64\r\n') +
         e('content-disposition: ${a.disposition}\r\n') +
@@ -77,7 +90,9 @@ String mailRegExpTextHtmlAndInlineAttachments(
         e('\r\n');
   }
 
-  result += '$boundaryEndMixed\r\n' r'$';
+  result +=
+      '$boundaryEndMixed\r\n'
+      r'$';
   return result;
 }
 

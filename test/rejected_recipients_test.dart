@@ -38,15 +38,18 @@ void main() {
 
   tearDown(() => listener.close());
 
-  Message message(List<String> recipients) => Message()
-    ..from = 'sender@example.com'
-    ..recipients = recipients
-    ..text = 'hello';
+  Message message(List<String> recipients) =>
+      Message()
+        ..from = 'sender@example.com'
+        ..recipients = recipients
+        ..text = 'hello';
 
   test('by default nobody receives the message if a recipient is rejected', () async {
-    final rejected = throwsA(isA<SmtpClientCommunicationException>()
-        .having((e) => e.responseCode, 'responseCode', '550')
-        .having((e) => e.message, 'message', contains('no such user')));
+    final rejected = throwsA(
+      isA<SmtpClientCommunicationException>()
+          .having((e) => e.responseCode, 'responseCode', '550')
+          .having((e) => e.message, 'message', contains('no such user')),
+    );
     final m = message(['a@example.com', 'unknown@example.com', 'b@example.com']);
 
     await expectLater(send(m, config), rejected);
@@ -62,8 +65,10 @@ void main() {
 
   test('the message is sent to the accepted recipients', () async {
     final report = await send(
-        message(['unknown@müller.example', 'a@example.com', 'greylisted@example.com']), config,
-        allowRejectedRecipients: true);
+      message(['unknown@müller.example', 'a@example.com', 'greylisted@example.com']),
+      config,
+      allowRejectedRecipients: true,
+    );
 
     expect(commands, contains('.'));
     expect(commands.where((c) => c.startsWith('RCPT')), hasLength(3));
@@ -75,33 +80,51 @@ void main() {
   });
 
   test('the report is empty if all recipients are accepted', () async {
-    final report = await send(message(['a@example.com', 'b@example.com']), config,
-        allowRejectedRecipients: true);
+    final report = await send(
+      message(['a@example.com', 'b@example.com']),
+      config,
+      allowRejectedRecipients: true,
+    );
     expect(report.rejectedRecipients, isEmpty);
     expect(report.toString(), isNot(contains('rejected')));
   });
 
   test('sending fails if all recipients are rejected', () async {
     await expectLater(
-        send(message(['unknown@example.com', 'greylisted@example.com']), config,
-            allowRejectedRecipients: true),
-        throwsA(isA<SmtpClientCommunicationException>().having((e) => e.message, 'message',
-            allOf(contains('unknown@example.com: 550'), contains('greylisted@example.com: 450')))));
+      send(
+        message(['unknown@example.com', 'greylisted@example.com']),
+        config,
+        allowRejectedRecipients: true,
+      ),
+      throwsA(
+        isA<SmtpClientCommunicationException>().having(
+          (e) => e.message,
+          'message',
+          allOf(contains('unknown@example.com: 550'), contains('greylisted@example.com: 450')),
+        ),
+      ),
+    );
     expect(commands, isNot(contains('DATA')));
   });
 
   test('sending fails if the server closes the connection', () async {
     await expectLater(
-        send(message(['a@example.com', 'shutdown@example.com']), config,
-            allowRejectedRecipients: true),
-        throwsA(isA<SmtpClientCommunicationException>()));
+      send(
+        message(['a@example.com', 'shutdown@example.com']),
+        config,
+        allowRejectedRecipients: true,
+      ),
+      throwsA(isA<SmtpClientCommunicationException>()),
+    );
     expect(commands, isNot(contains('DATA')));
   });
 
   test('a PersistentConnection can be used after a recipient was rejected', () async {
     final connection = PersistentConnection(config);
-    final first = await connection.send(message(['a@example.com', 'unknown@example.com']),
-        allowRejectedRecipients: true);
+    final first = await connection.send(
+      message(['a@example.com', 'unknown@example.com']),
+      allowRejectedRecipients: true,
+    );
     final second = await connection.send(message(['a@example.com']));
     await connection.close();
     expect(first.rejectedRecipients, hasLength(1));

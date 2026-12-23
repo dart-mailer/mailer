@@ -30,8 +30,11 @@ void main(List<String> rawArgs) async {
 
   final client = http.Client();
   var credentials = AccessCredentials(
-      AccessToken('Bearer', 'EXPIRED', DateTime.utc(2000)), refreshToken, scopes,
-      idToken: identifier);
+    AccessToken('Bearer', 'EXPIRED', DateTime.utc(2000)),
+    refreshToken,
+    scopes,
+    idToken: identifier,
+  );
 
   // Refresh credentials periodically!
   if (credentials.accessToken.hasExpired) {
@@ -40,12 +43,13 @@ void main(List<String> rawArgs) async {
   client.close();
 
   final smtpClient = gmailSaslXoauth2(username!, credentials.accessToken.data);
-  final message = Message()
-    ..from = Address(username, 'My name 😀')
-    ..recipients.add(mailTo)
-    ..subject = 'xoauth2'
-    ..text = 'This is the plain text.\nThis is line 2 of the text part.'
-    ..html = "<h1>Test</h1>\n<p>Hey! Here's some HTML content</p>";
+  final message =
+      Message()
+        ..from = Address(username, 'My name 😀')
+        ..recipients.add(mailTo)
+        ..subject = 'xoauth2'
+        ..text = 'This is the plain text.\nThis is line 2 of the text part.'
+        ..html = "<h1>Test</h1>\n<p>Hey! Here's some HTML content</p>";
 
   final report = await send(message, smtpClient);
   print('Message sent. $report');
@@ -55,9 +59,10 @@ const argTo = 'to';
 const argFile = 'file';
 
 ArgResults parseArgs(List<String> rawArgs) {
-  var parser = ArgParser()
-    ..addOption(argTo, help: 'Send test mail to this address.')
-    ..addOption(argFile, help: 'Read secrets from <file>.');
+  var parser =
+      ArgParser()
+        ..addOption(argTo, help: 'Send test mail to this address.')
+        ..addOption(argFile, help: 'Read secrets from <file>.');
 
   var argResults = parser.parse(rawArgs);
   var toAddress = argResults[argTo] as String?;

@@ -19,11 +19,12 @@ void main() {
 
     test('Uses BDAT when CHUNKING is supported', () async {
       final smtpServer = SmtpServer('localhost', port: mockServer.port, allowInsecure: true);
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('recipient@example.com')
-        ..subject = 'Test BDAT'
-        ..text = 'This is a test message for BDAT support.';
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('recipient@example.com')
+            ..subject = 'Test BDAT'
+            ..text = 'This is a test message for BDAT support.';
 
       await send(message, smtpServer);
 
@@ -37,11 +38,12 @@ void main() {
     test('Does NOT use DATA when CHUNKING available (preferred)', () async {
       // Ideally we prefer BDAT if available.
       final smtpServer = SmtpServer('localhost', port: mockServer.port, allowInsecure: true);
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('recipient@example.com')
-        ..subject = 'Test BDAT Preference'
-        ..text = 'Prefer BDAT';
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('recipient@example.com')
+            ..subject = 'Test BDAT Preference'
+            ..text = 'Prefer BDAT';
 
       await send(message, smtpServer);
 

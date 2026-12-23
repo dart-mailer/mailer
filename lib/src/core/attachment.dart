@@ -10,7 +10,7 @@ enum Location {
   inline,
 
   /// "Normal" attachment.
-  attachment
+  attachment,
 }
 
 /// Represents a single email attachment.
@@ -73,7 +73,8 @@ class StringAttachment extends Attachment {
   final String _data;
 
   StringAttachment(this._data, {String? contentType, String? fileName}) {
-    this.contentType = contentType ??
+    this.contentType =
+        contentType ??
         mime.lookupMimeType(fileName ?? 'abc.txt', headerBytes: convert.utf8.encode(_data)) ??
         'text/plain';
     this.fileName = fileName;

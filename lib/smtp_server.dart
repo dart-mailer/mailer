@@ -60,13 +60,15 @@ class SmtpServer {
   /// rejected, without a bounce.
   final bool useBinaryMime;
 
-  SmtpServer(this.host,
-      {this.port = 587,
-      this.ignoreBadCertificate = false,
-      this.ssl = false,
-      this.allowInsecure = false,
-      this.username,
-      this.password,
-      this.xoauth2Token,
-      this.useBinaryMime = false});
+  SmtpServer(
+    this.host, {
+    this.port = 587,
+    this.ignoreBadCertificate = false,
+    this.ssl = false,
+    this.allowInsecure = false,
+    this.username,
+    this.password,
+    this.xoauth2Token,
+    this.useBinaryMime = false,
+  });
 }

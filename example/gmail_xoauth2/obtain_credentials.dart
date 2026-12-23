@@ -60,14 +60,22 @@ const argFile = 'file';
 const argUsername = 'username';
 
 ArgResults parseArgs(List<String> rawArgs) {
-  var parser = ArgParser()
-    ..addOption(argId,
-        help: 'The app-id from your credentials (https://console.developers.google.com/apis).')
-    ..addOption(argSecret,
-        help: 'The app-secret from your credentials (https://console.developers.google.com/apis).')
-    ..addOption(argUsername,
-        help: 'The mail address which gives the app-id the permission to read/send mails.')
-    ..addOption(argFile, help: 'Write secrets to <file>.');
+  var parser =
+      ArgParser()
+        ..addOption(
+          argId,
+          help: 'The app-id from your credentials (https://console.developers.google.com/apis).',
+        )
+        ..addOption(
+          argSecret,
+          help:
+              'The app-secret from your credentials (https://console.developers.google.com/apis).',
+        )
+        ..addOption(
+          argUsername,
+          help: 'The mail address which gives the app-id the permission to read/send mails.',
+        )
+        ..addOption(argFile, help: 'Write secrets to <file>.');
 
   var argResults = parser.parse(rawArgs);
   var id = argResults[argId] as String?;

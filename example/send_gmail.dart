@@ -37,14 +37,15 @@ void main(List<String> rawArgs) async {
       (attachments ?? []).map((a) => FileAttachment(File(a)));
 
   // Create our message.
-  final message = Message()
-    ..from = Address('$username@gmail.com', 'My name 😀')
-    ..recipients.addAll(toAd(tos))
-    ..ccRecipients.addAll(toAd(args[ccArgs] as Iterable<String>?))
-    ..bccRecipients.addAll(toAd(args[bccArgs] as Iterable<String>?))
-    ..text = 'This is the plain text.\nThis is line 2 of the text part.'
-    ..html = "<h1>Test</h1>\n<p>Hey! Here's some HTML content</p>"
-    ..attachments.addAll(toAt(args[attachArgs] as Iterable<String>?));
+  final message =
+      Message()
+        ..from = Address('$username@gmail.com', 'My name 😀')
+        ..recipients.addAll(toAd(tos))
+        ..ccRecipients.addAll(toAd(args[ccArgs] as Iterable<String>?))
+        ..bccRecipients.addAll(toAd(args[bccArgs] as Iterable<String>?))
+        ..text = 'This is the plain text.\nThis is line 2 of the text part.'
+        ..html = "<h1>Test</h1>\n<p>Hey! Here's some HTML content</p>"
+        ..attachments.addAll(toAt(args[attachArgs] as Iterable<String>?));
 
   try {
     final sendReport = await send(message, smtpServer, timeout: Duration(seconds: 15));
@@ -84,16 +85,23 @@ const bccArgs = 'bcc';
 const verboseArg = 'verbose';
 
 ArgResults parseArgs(List<String> rawArgs) {
-  var parser = ArgParser()
-    ..addFlag('verbose', abbr: 'v', help: 'Display logging output.')
-    ..addMultiOption(toArgs,
-        abbr: 't',
-        help: 'The addresses to which the email is sent.\n'
-            'If omitted, then the email is sent to the sender.')
-    ..addMultiOption(attachArgs,
-        abbr: 'a', help: 'Paths to files which will be attached to the email.')
-    ..addMultiOption(ccArgs, help: 'The cc addresses for the email.')
-    ..addMultiOption(bccArgs, help: 'The bcc addresses for the email.');
+  var parser =
+      ArgParser()
+        ..addFlag('verbose', abbr: 'v', help: 'Display logging output.')
+        ..addMultiOption(
+          toArgs,
+          abbr: 't',
+          help:
+              'The addresses to which the email is sent.\n'
+              'If omitted, then the email is sent to the sender.',
+        )
+        ..addMultiOption(
+          attachArgs,
+          abbr: 'a',
+          help: 'Paths to files which will be attached to the email.',
+        )
+        ..addMultiOption(ccArgs, help: 'The cc addresses for the email.')
+        ..addMultiOption(bccArgs, help: 'The bcc addresses for the email.');
 
   var args = parser.parse(rawArgs);
   if (args.rest.length != 2) {

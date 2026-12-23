@@ -28,8 +28,13 @@ class MessageTest {
   final String messageRegExpWithoutUtf8;
   final Map<String, String> stringReplacements;
 
-  MessageTest(this.name, this.message, this.messageRegExpWithUtf8, this.messageRegExpWithoutUtf8,
-      {this.stringReplacements = const {}});
+  MessageTest(
+    this.name,
+    this.message,
+    this.messageRegExpWithUtf8,
+    this.messageRegExpWithoutUtf8, {
+    this.stringReplacements = const {},
+  });
 }
 
 final testCases = [
@@ -39,11 +44,15 @@ final testCases = [
   messageUtf8LongSubjectLongBodyAboveLineLength,
   messageHtmlOnly,
   messageTextOnly,
-  messageAll
+  messageAll,
 ];
 
-Future<bool> testMessage(Message message, String expectedRegExp,
-    {bool smtpUtf8 = true, Map<String, String> stringReplacements = const {}}) async {
+Future<bool> testMessage(
+  Message message,
+  String expectedRegExp, {
+  bool smtpUtf8 = true,
+  Map<String, String> stringReplacements = const {},
+}) async {
   var irContent = MimeMessage(message);
   var capabilities = capabilitiesForTesting(smtpUtf8: smtpUtf8);
   var data = irContent.data(capabilities);
@@ -64,10 +73,11 @@ void main() {
   //     print('${rec.level.name}: ${rec.time}: ${rec.message}'));
 
   group('message-id', () {
-    Message message(String from) => Message()
-      ..from = from
-      ..recipients.add('recipient@example.com')
-      ..text = 'hello';
+    Message message(String from) =>
+        Message()
+          ..from = from
+          ..recipients.add('recipient@example.com')
+          ..text = 'hello';
 
     Future<String> messageId(Message message) async {
       final rendered =
@@ -101,31 +111,43 @@ void main() {
     test(
       'message is correctly converted ${tcUtf8.name} (utf8)',
       () async => expect(
-          testMessage(tcUtf8.message, tcUtf8.messageRegExpWithUtf8,
-              smtpUtf8: true, stringReplacements: tcUtf8.stringReplacements),
-          completion(equals(true)),
-          reason: '${tcUtf8.name} (smtpUtf8)'),
+        testMessage(
+          tcUtf8.message,
+          tcUtf8.messageRegExpWithUtf8,
+          smtpUtf8: true,
+          stringReplacements: tcUtf8.stringReplacements,
+        ),
+        completion(equals(true)),
+        reason: '${tcUtf8.name} (smtpUtf8)',
+      ),
     );
 
     // Recreate the testCase (for StreamAttachments)
     final tcWithoutUtf8 = (testCase is Function ? testCase() : testCase) as MessageTest;
     test(
-        'message is correctly converted ${tcWithoutUtf8.name} (without utf8)',
-        () async => expect(
-            testMessage(tcWithoutUtf8.message, tcWithoutUtf8.messageRegExpWithoutUtf8,
-                smtpUtf8: false, stringReplacements: tcUtf8.stringReplacements),
-            completion(equals(true)),
-            reason: '${tcWithoutUtf8.name} (smtpUtf8 false)'));
+      'message is correctly converted ${tcWithoutUtf8.name} (without utf8)',
+      () async => expect(
+        testMessage(
+          tcWithoutUtf8.message,
+          tcWithoutUtf8.messageRegExpWithoutUtf8,
+          smtpUtf8: false,
+          stringReplacements: tcUtf8.stringReplacements,
+        ),
+        completion(equals(true)),
+        reason: '${tcWithoutUtf8.name} (smtpUtf8 false)',
+      ),
+    );
   }
 
   test('boundaries are valid, unique and not based on the time', () async {
     final boundaries = <String>{};
     for (var i = 0; i < 100; i++) {
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('recipient@example.com')
-        ..text = 'text'
-        ..html = 'html';
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('recipient@example.com')
+            ..text = 'text'
+            ..html = 'html';
       final rendered =
           await MimeMessage(message).data(capabilitiesForTesting()).transform(utf8.decoder).join();
       boundaries.add(RegExp('boundary="(.*)"').firstMatch(rendered)!.group(1)!);
@@ -136,16 +158,17 @@ void main() {
   });
 
   group('header injection', () {
-    Message message() => Message()
-      ..from = 'sender@example.com'
-      ..recipients.add('recipient@example.com')
-      ..text = 'hello';
+    Message message() =>
+        Message()
+          ..from = 'sender@example.com'
+          ..recipients.add('recipient@example.com')
+          ..text = 'hello';
 
-    Future<String> render(Message message, {bool smtpUtf8 = false}) async =>
-        utf8.decode(await MimeMessage(message)
-            .data(capabilitiesForTesting(smtpUtf8: smtpUtf8))
-            .expand((part) => part)
-            .toList());
+    Future<String> render(Message message, {bool smtpUtf8 = false}) async => utf8.decode(
+      await MimeMessage(
+        message,
+      ).data(capabilitiesForTesting(smtpUtf8: smtpUtf8)).expand((part) => part).toList(),
+    );
 
     test('address header with CRLF is rejected', () {
       final m = message()..headers['reply-to'] = const Address('a@example.com\r\nx-injected: yes');
@@ -158,16 +181,18 @@ void main() {
     });
 
     test('attachment filename remains inside its quoted parameter', () async {
-      final m = message()
-        ..attachments.add(StringAttachment('x', fileName: r'a\"; x-injected="yes'));
+      final m =
+          message()..attachments.add(StringAttachment('x', fileName: r'a\"; x-injected="yes'));
       expect(await render(m), contains(r'filename="a\\\"; x-injected=\"yes"'));
     });
 
     test('ASCII display names with specials are quoted when rendered', () async {
-      final spoofed = message()
-        ..from = const Address('real@example.com', 'Acme <billing@acme.com>');
-      expect(await render(spoofed),
-          contains('from: "Acme <billing@acme.com>" <real@example.com>\r\n'));
+      final spoofed =
+          message()..from = const Address('real@example.com', 'Acme <billing@acme.com>');
+      expect(
+        await render(spoofed),
+        contains('from: "Acme <billing@acme.com>" <real@example.com>\r\n'),
+      );
 
       final titled = message()..from = const Address('smith@example.com', 'Dr. Smith');
       expect(await render(titled), contains('from: "Dr. Smith" <smith@example.com>\r\n'));
@@ -182,8 +207,13 @@ void main() {
       expect(renderedAscii, contains('from: =?utf-8?B?$expectedBase64?= <sender@example.com>\r\n'));
 
       final renderedUtf8 = await render(m, smtpUtf8: true);
-      expect(renderedUtf8,
-          contains(r'from: "Dr. Müller (Société \"X\")" <sender@example.com>' '\r\n'));
+      expect(
+        renderedUtf8,
+        contains(
+          r'from: "Dr. Müller (Société \"X\")" <sender@example.com>'
+          '\r\n',
+        ),
+      );
     });
 
     test('empty display name is omitted when rendering', () async {
@@ -204,50 +234,58 @@ void main() {
       });
     }
 
-    test('allows valid quoted local-part and CFWS with display name, and nameless angle-addr',
-        () async {
-      final m = message()
-        ..headers['reply-to'] = const Address('"quoted>name"@example.com', 'Bob')
-        ..headers['sender'] = const Address('bob@example.com (Support)', 'Bob')
-        ..headers['message-id'] = '<id@example.com>';
-      final rendered = await render(m);
-      expect(rendered, contains('reply-to: Bob <"quoted>name"@example.com>\r\n'));
-      expect(rendered, contains('sender: Bob <bob@example.com (Support)>\r\n'));
-      expect(rendered, contains('message-id: <id@example.com>\r\n'));
-    });
+    test(
+      'allows valid quoted local-part and CFWS with display name, and nameless angle-addr',
+      () async {
+        final m =
+            message()
+              ..headers['reply-to'] = const Address('"quoted>name"@example.com', 'Bob')
+              ..headers['sender'] = const Address('bob@example.com (Support)', 'Bob')
+              ..headers['message-id'] = '<id@example.com>';
+        final rendered = await render(m);
+        expect(rendered, contains('reply-to: Bob <"quoted>name"@example.com>\r\n'));
+        expect(rendered, contains('sender: Bob <bob@example.com (Support)>\r\n'));
+        expect(rendered, contains('message-id: <id@example.com>\r\n'));
+      },
+    );
 
     const invalid = ['a\nb', 'a\rb', 'a\r\nx-injected: yes', 'a\r\n', 'a\x00b', 'a\n\uDC00b'];
     final setters = <String, void Function(Message, String)>{
       'subject': (m, value) => m.subject = value,
       'display name': (m, value) => m.from = Address('sender@example.com', value),
-      'recipient display name': (m, value) =>
-          m.recipients.add(Address('recipient@example.com', value)),
+      'recipient display name':
+          (m, value) => m.recipients.add(Address('recipient@example.com', value)),
       'overridden sanitizedName': (m, value) => m.from = _CustomNameAddress(value),
       'custom header': (m, value) => m.headers['x-custom'] = value,
-      'attachment file name': (m, value) =>
-          m.attachments.add(StringAttachment('x', fileName: value)),
-      'attachment content type': (m, value) =>
-          m.attachments.add(StringAttachment('x', contentType: value)),
+      'attachment file name':
+          (m, value) => m.attachments.add(StringAttachment('x', fileName: value)),
+      'attachment content type':
+          (m, value) => m.attachments.add(StringAttachment('x', contentType: value)),
       'attachment content id': (m, value) => m.attachments.add(StringAttachment('x')..cid = value),
-      'attachment header': (m, value) =>
-          m.attachments.add(StringAttachment('x')..additionalHeaders['x-custom'] = value),
+      'attachment header':
+          (m, value) =>
+              m.attachments.add(StringAttachment('x')..additionalHeaders['x-custom'] = value),
     };
     setters.forEach((name, set) {
       test('line breaks and control characters are rejected: $name', () {
         for (final value in invalid) {
           final m = message();
           set(m, value);
-          expect(() => MimeMessage(m), throwsA(isA<InvalidHeaderException>()),
-              reason: jsonEncode(value));
+          expect(
+            () => MimeMessage(m),
+            throwsA(isA<InvalidHeaderException>()),
+            reason: jsonEncode(value),
+          );
         }
       });
     });
 
     test('folded values are unfolded', () async {
-      final m = message()
-        ..subject = 'a\r\n b'
-        ..from = const Address('sender@example.com', 'Smith,\r\n Bob')
-        ..attachments.add(StringAttachment('x', fileName: 'a\r\n b.txt'));
+      final m =
+          message()
+            ..subject = 'a\r\n b'
+            ..from = const Address('sender@example.com', 'Smith,\r\n Bob')
+            ..attachments.add(StringAttachment('x', fileName: 'a\r\n b.txt'));
       final rendered = await render(m);
       expect(rendered, contains('subject: a b\r\n'));
       expect(rendered, contains('from: "Smith, Bob" <sender@example.com>\r\n'));

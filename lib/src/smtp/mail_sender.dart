@@ -21,12 +21,12 @@ class _MailSendTask {
 }
 
 bool _isConnectionLost(Object error) => switch (error) {
-      IOException() || TimeoutException() => true,
-      // rfc5321 3.8: The server sends 421 before it closes the connection.
-      SmtpClientCommunicationException(:final responseCode) =>
-        responseCode == null || responseCode == '421',
-      _ => false,
-    };
+  IOException() || TimeoutException() => true,
+  // rfc5321 3.8: The server sends 421 before it closes the connection.
+  SmtpClientCommunicationException(:final responseCode) =>
+    responseCode == null || responseCode == '421',
+  _ => false,
+};
 
 /// Sends messages one after another on the same connection.
 ///
@@ -40,29 +40,31 @@ class PersistentConnection {
   Stream<_MailSendTask> get _mailSendTasks => mailSendTasksController.stream;
 
   PersistentConnection(SmtpServer smtpServer, {Duration? timeout}) {
-    _mailSendTasks.asyncMap<void>((_MailSendTask task) async {
-      _logger.finer('New mail sending task.  ${task.message?.subject}');
-      try {
-        if (task.message == null) {
-          // Close connection.
-          if (_connection != null) {
-            await client.close(_connection);
-            _connection = null;
-          }
-          task.completer.complete(null);
-          return;
-        }
+    _mailSendTasks
+        .asyncMap<void>((_MailSendTask task) async {
+          _logger.finer('New mail sending task.  ${task.message?.subject}');
+          try {
+            if (task.message == null) {
+              // Close connection.
+              if (_connection != null) {
+                await client.close(_connection);
+                _connection = null;
+              }
+              task.completer.complete(null);
+              return;
+            }
 
-        var report = await _sendOrReconnect(task, smtpServer, timeout);
-        task.completer.complete(report);
-      } catch (e, stackTrace) {
-        final failedConnection = _connection;
-        _connection = null;
-        await failedConnection?.abort();
-        _logger.fine('Completing with error: $e');
-        task.completer.completeError(e, stackTrace);
-      }
-    }).listen((_) {});
+            var report = await _sendOrReconnect(task, smtpServer, timeout);
+            task.completer.complete(report);
+          } catch (e, stackTrace) {
+            final failedConnection = _connection;
+            _connection = null;
+            await failedConnection?.abort();
+            _logger.fine('Completing with error: $e');
+            task.completer.completeError(e, stackTrace);
+          }
+        })
+        .listen((_) {});
   }
 
   /// If the server rejects a recipient, nobody receives the message and an
@@ -84,14 +86,15 @@ class PersistentConnection {
     // added now would open a new connection, which is never closed.
     if (_closing != null) throw StateError('PersistentConnection is closed');
     _logger.finer('Adding message to mailSendQueue');
-    var mailTask = _MailSendTask()
-      ..message = message
-      ..allowRejectedRecipients = allowRejectedRecipients
-      ..completer = Completer();
+    var mailTask =
+        _MailSendTask()
+          ..message = message
+          ..allowRejectedRecipients = allowRejectedRecipients
+          ..completer = Completer();
     mailSendTasksController.add(mailTask);
     return await mailTask.completer.future
-        // `null` is only a valid return value for connection close messages.
-        .then((value) => ArgumentError.checkNotNull(value));
+    // `null` is only a valid return value for connection close messages.
+    .then((value) => ArgumentError.checkNotNull(value));
   }
 
   /// Closes the connection after all queued messages have been sent.
@@ -124,7 +127,10 @@ class PersistentConnection {
   /// only done if the server hasn't accepted the first command (`MAIL FROM`).
   /// Later the message might already have been sent.
   Future<SendReport> _sendOrReconnect(
-      _MailSendTask task, SmtpServer smtpServer, Duration? timeout) async {
+    _MailSendTask task,
+    SmtpServer smtpServer,
+    Duration? timeout,
+  ) async {
     final message = task.message!;
     final reused = _connection;
     if (reused != null) {
@@ -153,8 +159,12 @@ class PersistentConnection {
 /// exception is thrown. Set [allowRejectedRecipients] to send it to the others.
 /// [SendReport.rejectedRecipients] then contains the rejected ones. If all
 /// recipients are rejected, an exception is thrown in any case.
-Future<SendReport> send(Message message, SmtpServer smtpServer,
-    {Duration? timeout, bool allowRejectedRecipients = false}) async {
+Future<SendReport> send(
+  Message message,
+  SmtpServer smtpServer, {
+  Duration? timeout,
+  bool allowRejectedRecipients = false,
+}) async {
   _validate(message);
   final connection = await client.connect(smtpServer, timeout);
   final SendReport sendReport;
@@ -194,8 +204,9 @@ void _validate(Message message) {
     // The rejected values are part of the messages. Don't let them forge log
     // entries.
     final problems = validationProblems.map((p) => p.msg).join('|');
-    _logger
-        .severe('Message validation error: ${problems.replaceAll(_controlCharacters, '\uFFFD')}');
+    _logger.severe(
+      'Message validation error: ${problems.replaceAll(_controlCharacters, '\uFFFD')}',
+    );
     throw SmtpMessageValidationException('Invalid message.', validationProblems);
   }
 }
@@ -206,13 +217,21 @@ void _validate(Message message) {
 /// [SocketException]
 /// Please report other exceptions you encounter.
 Future<SendReport> _send(
-    Message message, Connection connection, Duration? timeout, bool allowRejectedRecipients) async {
+  Message message,
+  Connection connection,
+  Duration? timeout,
+  bool allowRejectedRecipients,
+) async {
   final messageSendStart = DateTime.now();
   DateTime messageSendEnd;
   final List<RejectedRecipient> rejected;
   try {
-    rejected = await client.sendSingleMessage(message, connection, timeout,
-        allowRejectedRecipients: allowRejectedRecipients);
+    rejected = await client.sendSingleMessage(
+      message,
+      connection,
+      timeout,
+      allowRejectedRecipients: allowRejectedRecipients,
+    );
     messageSendEnd = DateTime.now();
   } catch (e) {
     _logger.warning('Could not send mail.', e);
@@ -220,6 +239,11 @@ Future<SendReport> _send(
   }
   // If sending the message was successful we had to open a connection and
   // `connection.connectionOpenStart` can no longer be null.
-  return SendReport(message, connection.connectionOpenStart!, messageSendStart, messageSendEnd,
-      rejectedRecipients: rejected);
+  return SendReport(
+    message,
+    connection.connectionOpenStart!,
+    messageSendStart,
+    messageSendEnd,
+    rejectedRecipients: rejected,
+  );
 }

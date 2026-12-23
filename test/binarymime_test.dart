@@ -20,13 +20,18 @@ void main() {
     });
 
     test('Sends binary content when BINARYMIME is supported', () async {
-      final smtpServer =
-          SmtpServer('localhost', port: mockServer.port, allowInsecure: true, useBinaryMime: true);
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('recipient@example.com')
-        ..subject = 'Binary Test'
-        ..text = 'Hello World';
+      final smtpServer = SmtpServer(
+        'localhost',
+        port: mockServer.port,
+        allowInsecure: true,
+        useBinaryMime: true,
+      );
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('recipient@example.com')
+            ..subject = 'Binary Test'
+            ..text = 'Hello World';
 
       await send(message, smtpServer);
 
@@ -38,13 +43,18 @@ void main() {
 
     test('Falls back to Base64 when BINARYMIME is NOT supported', () async {
       mockServer.advertiseBinaryMime = false;
-      final smtpServer =
-          SmtpServer('localhost', port: mockServer.port, allowInsecure: true, useBinaryMime: true);
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('recipient@example.com')
-        ..subject = 'Base64 Test'
-        ..text = 'Hello World';
+      final smtpServer = SmtpServer(
+        'localhost',
+        port: mockServer.port,
+        allowInsecure: true,
+        useBinaryMime: true,
+      );
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('recipient@example.com')
+            ..subject = 'Base64 Test'
+            ..text = 'Hello World';
 
       await send(message, smtpServer);
 
@@ -54,13 +64,18 @@ void main() {
     });
 
     test('Handles single dot on a line correctly in BINARYMIME', () async {
-      final smtpServer =
-          SmtpServer('localhost', port: mockServer.port, allowInsecure: true, useBinaryMime: true);
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('recipient@example.com')
-        ..subject = 'Dot Test'
-        ..text = 'Line 1\r\n.\r\nLine 2';
+      final smtpServer = SmtpServer(
+        'localhost',
+        port: mockServer.port,
+        allowInsecure: true,
+        useBinaryMime: true,
+      );
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('recipient@example.com')
+            ..subject = 'Dot Test'
+            ..text = 'Line 1\r\n.\r\nLine 2';
 
       await send(message, smtpServer);
 
@@ -71,13 +86,18 @@ void main() {
     });
 
     test('Handles SMTP keywords in content correctly in BINARYMIME', () async {
-      final smtpServer =
-          SmtpServer('localhost', port: mockServer.port, allowInsecure: true, useBinaryMime: true);
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('recipient@example.com')
-        ..subject = 'Keyword Test'
-        ..text = 'QUIT\r\nEHLO examples.com\r\nDATA';
+      final smtpServer = SmtpServer(
+        'localhost',
+        port: mockServer.port,
+        allowInsecure: true,
+        useBinaryMime: true,
+      );
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('recipient@example.com')
+            ..subject = 'Keyword Test'
+            ..text = 'QUIT\r\nEHLO examples.com\r\nDATA';
 
       await send(message, smtpServer);
 
@@ -87,12 +107,17 @@ void main() {
     });
 
     test('Declares BODY=BINARYMIME on MAIL FROM', () async {
-      final smtpServer =
-          SmtpServer('localhost', port: mockServer.port, allowInsecure: true, useBinaryMime: true);
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('recipient@example.com')
-        ..text = 'Hello World';
+      final smtpServer = SmtpServer(
+        'localhost',
+        port: mockServer.port,
+        allowInsecure: true,
+        useBinaryMime: true,
+      );
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('recipient@example.com')
+            ..text = 'Hello World';
 
       await send(message, smtpServer);
 
@@ -101,10 +126,11 @@ void main() {
 
     test('Does not use BINARYMIME by default', () async {
       final smtpServer = SmtpServer('localhost', port: mockServer.port, allowInsecure: true);
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('recipient@example.com')
-        ..text = 'Hello World';
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('recipient@example.com')
+            ..text = 'Hello World';
 
       await send(message, smtpServer);
 
@@ -116,12 +142,17 @@ void main() {
 
     test('Ignores BINARYMIME without CHUNKING', () async {
       mockServer.advertiseChunking = false;
-      final smtpServer =
-          SmtpServer('localhost', port: mockServer.port, allowInsecure: true, useBinaryMime: true);
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('recipient@example.com')
-        ..text = 'Line 1\r\n.\r\nRCPT TO:<attacker@example.net>';
+      final smtpServer = SmtpServer(
+        'localhost',
+        port: mockServer.port,
+        allowInsecure: true,
+        useBinaryMime: true,
+      );
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('recipient@example.com')
+            ..text = 'Line 1\r\n.\r\nRCPT TO:<attacker@example.net>';
 
       await send(message, smtpServer);
 
@@ -146,17 +177,22 @@ void main() {
       // server needs to relay to a non-BINARYMIME server, IT is responsible for
       // the downgrade (encoding/wrapping).
 
-      final smtpServer =
-          SmtpServer('localhost', port: mockServer.port, allowInsecure: true, useBinaryMime: true);
+      final smtpServer = SmtpServer(
+        'localhost',
+        port: mockServer.port,
+        allowInsecure: true,
+        useBinaryMime: true,
+      );
 
       // Create a line longer than the standard 76/78 character limit
       var longLine = 'a' * 1000;
 
-      final message = Message()
-        ..from = 'sender@example.com'
-        ..recipients.add('recipient@example.com')
-        ..subject = 'Long Line Test'
-        ..text = longLine;
+      final message =
+          Message()
+            ..from = 'sender@example.com'
+            ..recipients.add('recipient@example.com')
+            ..subject = 'Long Line Test'
+            ..text = longLine;
 
       await send(message, smtpServer);
 

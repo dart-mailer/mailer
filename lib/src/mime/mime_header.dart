@@ -13,8 +13,11 @@ abstract class Header extends _MimeOutput {
   // rfc5322 2.2: printable US-ASCII characters except colon.
   static final _validName = RegExp(r'^[\x21-\x39\x3B-\x7E]+$');
 
-  String _buildValueWithParms(String value, RenderContext renderContext,
-      [Map<String, String>? parms]) {
+  String _buildValueWithParms(
+    String value,
+    RenderContext renderContext, [
+    Map<String, String>? parms,
+  ]) {
     var buffer = StringBuffer();
     if (Header._shouldUseBase64(value, renderContext)) {
       buffer.write('$_name: ');
@@ -133,8 +136,8 @@ class TextHeader extends Header {
   final Map<String, String>? parameters;
 
   TextHeader(super.name, String value, [Map<String, String>? parameters = const {}])
-      : value = _safeHeaderText(name, value),
-        parameters = parameters?.map((key, value) => MapEntry(key, _safeHeaderText(name, value)));
+    : value = _safeHeaderText(name, value),
+      parameters = parameters?.map((key, value) => MapEntry(key, _safeHeaderText(name, value)));
 
   @override
   String render(RenderContext renderContext) =>
@@ -238,9 +241,9 @@ class ContentTypeHeader extends Header {
   final MultipartType _multipartType;
 
   ContentTypeHeader(String boundary, MultipartType multipartType, {String name = 'content-type'})
-      : _boundary = boundary,
-        _multipartType = multipartType,
-        super(name);
+    : _boundary = boundary,
+      _multipartType = multipartType,
+      super(name);
 
   @override
   String render(RenderContext renderContext) =>
@@ -269,8 +272,10 @@ final _domainSuffix = RegExp(r'@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)$');
 String _buildMessageId(Address from) {
   final domain = _domainSuffix.firstMatch(from.encodedAddress)?.group(1) ?? 'localhost';
   final id =
-      List.generate(16, (_) => _messageIdRandom.nextInt(256).toRadixString(16).padLeft(2, '0'))
-          .join();
+      List.generate(
+        16,
+        (_) => _messageIdRandom.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
   return '<$id@$domain>';
 }
 
@@ -324,11 +329,12 @@ Iterable<Header> _buildHeaders(Message message) {
   }
 
   if (!msgHeaderNames.contains('date')) {
-    headers.add(DateHeader(
+    headers.add(
+      DateHeader(
         'date',
-        message.headers['date'] is DateTime
-            ? message.headers['date'] as DateTime
-            : DateTime.now()));
+        message.headers['date'] is DateTime ? message.headers['date'] as DateTime : DateTime.now(),
+      ),
+    );
   }
 
   if (!msgHeaderNames.contains('message-id')) {

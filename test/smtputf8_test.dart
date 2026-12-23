@@ -12,9 +12,10 @@ void main() {
     late SmtpServer smtpServer;
 
     setUp(() async {
-      mockServer = MockSmtpServer()
-        ..advertiseSmtpUtf8 = true
-        ..advertiseBinaryMime = false;
+      mockServer =
+          MockSmtpServer()
+            ..advertiseSmtpUtf8 = true
+            ..advertiseBinaryMime = false;
       await mockServer.start();
       smtpServer = SmtpServer('localhost', port: mockServer.port, allowInsecure: true);
     });
@@ -24,11 +25,12 @@ void main() {
     });
 
     test('Is not used if all local parts are ASCII (#279)', () async {
-      final message = Message()
-        ..from = const Address('a@example.test', 'Société Dupont')
-        ..recipients.add(const Address('info@müller.test'))
-        ..subject = 'Facture n° 12'
-        ..text = 'x';
+      final message =
+          Message()
+            ..from = const Address('a@example.test', 'Société Dupont')
+            ..recipients.add(const Address('info@müller.test'))
+            ..subject = 'Facture n° 12'
+            ..text = 'x';
 
       await send(message, smtpServer);
 
@@ -42,11 +44,12 @@ void main() {
     });
 
     test('Is used for a non-ASCII local part in the envelope', () async {
-      final message = Message()
-        ..from = const Address('jörg@example.test', 'Jörg')
-        ..recipients.add('info@example.test')
-        ..subject = 'Grüße'
-        ..text = 'x';
+      final message =
+          Message()
+            ..from = const Address('jörg@example.test', 'Jörg')
+            ..recipients.add('info@example.test')
+            ..subject = 'Grüße'
+            ..text = 'x';
 
       await send(message, smtpServer);
 
@@ -56,11 +59,12 @@ void main() {
     });
 
     test('Is used for a non-ASCII local part only in a header', () async {
-      final message = Message()
-        ..from = 'a@example.test'
-        ..recipients.add('info@example.test')
-        ..headers['reply-to'] = const Address('jörg@example.test')
-        ..text = 'x';
+      final message =
+          Message()
+            ..from = 'a@example.test'
+            ..recipients.add('info@example.test')
+            ..headers['reply-to'] = const Address('jörg@example.test')
+            ..text = 'x';
 
       await send(message, smtpServer);
 
@@ -69,10 +73,11 @@ void main() {
 
     test('Is not used if the server does not support it', () async {
       mockServer.advertiseSmtpUtf8 = false;
-      final message = Message()
-        ..from = 'jörg@example.test'
-        ..recipients.add('info@example.test')
-        ..text = 'x';
+      final message =
+          Message()
+            ..from = 'jörg@example.test'
+            ..recipients.add('info@example.test')
+            ..text = 'x';
 
       await send(message, smtpServer);
 

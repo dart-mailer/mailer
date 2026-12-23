@@ -12,13 +12,17 @@ bool _printableCharsOnly(String s) {
 
 /// Returns null if [address] is neither an [Address] nor a String.
 Address? _toAddress(dynamic address) => switch (address) {
-      Address() => address,
-      String() => Address(address),
-      _ => null,
-    };
+  Address() => address,
+  String() => Address(address),
+  _ => null,
+};
 
-bool _validAddress(Address? address, AddressValidator? validator,
-    {bool isEnvelope = false, bool allowNull = false}) {
+bool _validAddress(
+  Address? address,
+  AddressValidator? validator, {
+  bool isEnvelope = false,
+  bool allowNull = false,
+}) {
   if (address == null) return false;
 
   if (isEnvelope &&
@@ -51,20 +55,30 @@ List<Problem> validate(Message message) {
   final from = _toAddress(message.from);
   final envelopeFrom = message.envelopeFrom ?? from?.mailAddress;
   validate(
-      _validAddress(_toAddress(envelopeFrom), message.validator, isEnvelope: true, allowNull: true),
-      'ENV_FROM',
-      'Envelope mail address is invalid.  $envelopeFrom');
+    _validAddress(_toAddress(envelopeFrom), message.validator, isEnvelope: true, allowNull: true),
+    'ENV_FROM',
+    'Envelope mail address is invalid.  $envelopeFrom',
+  );
   var counter = 0;
   for (var a in (message.envelopeTos ?? <String>[])) {
     counter++;
     validate(
-        (a.isNotEmpty), 'ENV_TO_EMPTY', 'Envelope to address (pos: $counter) is null or empty');
-    validate(_validAddress(_toAddress(a), message.validator, isEnvelope: true), 'ENV_TO',
-        'Envelope to address is invalid.  $a');
+      (a.isNotEmpty),
+      'ENV_TO_EMPTY',
+      'Envelope to address (pos: $counter) is null or empty',
+    );
+    validate(
+      _validAddress(_toAddress(a), message.validator, isEnvelope: true),
+      'ENV_TO',
+      'Envelope to address is invalid.  $a',
+    );
   }
 
-  validate(_validAddress(from, message.validator), 'FROM_ADDRESS',
-      'The from address is invalid.  (${message.from})');
+  validate(
+    _validAddress(from, message.validator),
+    'FROM_ADDRESS',
+    'The from address is invalid.  (${message.from})',
+  );
   // An empty explicit recipient list uses the header recipients as its envelope.
   final recipientsAreEnvelope = message.envelopeTos?.isNotEmpty != true;
   counter = 0;
@@ -72,24 +86,36 @@ List<Problem> validate(Message message) {
     counter++;
     final a = _toAddress(aIn);
 
-    validate(a != null && (a.mailAddress).isNotEmpty, 'TO_ADDRESS_EMPTY',
-        'A recipient address is null or empty.  (pos: $counter).');
+    validate(
+      a != null && (a.mailAddress).isNotEmpty,
+      'TO_ADDRESS_EMPTY',
+      'A recipient address is null or empty.  (pos: $counter).',
+    );
     if (a != null) {
-      validate(_validAddress(a, message.validator, isEnvelope: recipientsAreEnvelope), 'TO_ADDRESS',
-          'A recipient address is invalid.  ($a).');
+      validate(
+        _validAddress(a, message.validator, isEnvelope: recipientsAreEnvelope),
+        'TO_ADDRESS',
+        'A recipient address is invalid.  ($a).',
+      );
     }
   }
   for (var aIn in message.ccRecipients) {
     final a = _toAddress(aIn);
-    validate(a != null && _validAddress(a, message.validator, isEnvelope: recipientsAreEnvelope),
-        'CC_ADDRESS', 'A cc address is invalid.  ($a).');
+    validate(
+      a != null && _validAddress(a, message.validator, isEnvelope: recipientsAreEnvelope),
+      'CC_ADDRESS',
+      'A cc address is invalid.  ($a).',
+    );
   }
   // bccRecipients are ignored if envelopeTos is set.
   if (recipientsAreEnvelope) {
     for (var aIn in message.bccRecipients) {
       final a = _toAddress(aIn);
-      validate(a != null && _validAddress(a, message.validator, isEnvelope: true), 'BCC_ADDRESS',
-          'A bcc address is invalid.  ($a).');
+      validate(
+        a != null && _validAddress(a, message.validator, isEnvelope: true),
+        'BCC_ADDRESS',
+        'A bcc address is invalid.  ($a).',
+      );
     }
   }
   try {

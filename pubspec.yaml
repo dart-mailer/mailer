@@ -7,7 +7,7 @@ homepage: https://github.com/dart-mailer/mailer#readme
 repository: https://github.com/dart-mailer/mailer
 issue_tracker: https://github.com/dart-mailer/mailer/issues
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: ^3.7.2
 
 dependencies:
   async: '^2.11.0'

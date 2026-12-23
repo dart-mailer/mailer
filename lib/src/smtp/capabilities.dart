@@ -3,17 +3,26 @@ import 'package:meta/meta.dart';
 final _whitespace = RegExp(r'\s+');
 
 @visibleForTesting
-Capabilities capabilitiesForTesting(
-    {bool startTls = false,
-    bool smtpUtf8 = false,
-    bool authPlain = true,
-    bool authLogin = false,
-    bool authXoauth2 = false,
-    bool chunking = false,
-    bool binaryMime = false,
-    List<String> all = const <String>[]}) {
+Capabilities capabilitiesForTesting({
+  bool startTls = false,
+  bool smtpUtf8 = false,
+  bool authPlain = true,
+  bool authLogin = false,
+  bool authXoauth2 = false,
+  bool chunking = false,
+  bool binaryMime = false,
+  List<String> all = const <String>[],
+}) {
   return Capabilities._values(
-      startTls, smtpUtf8, authPlain, authLogin, authXoauth2, chunking, binaryMime, all);
+    startTls,
+    smtpUtf8,
+    authPlain,
+    authLogin,
+    authXoauth2,
+    chunking,
+    binaryMime,
+    all,
+  );
 }
 
 class Capabilities {
@@ -27,29 +36,38 @@ class Capabilities {
   final List<String> all;
 
   const Capabilities()
-      : startTls = false,
-        smtpUtf8 = false,
-        authPlain = true,
-        authLogin = false,
-        authXoauth2 = false,
-        chunking = false,
-        binaryMime = false,
-        all = const <String>[];
+    : startTls = false,
+      smtpUtf8 = false,
+      authPlain = true,
+      authLogin = false,
+      authXoauth2 = false,
+      chunking = false,
+      binaryMime = false,
+      all = const <String>[];
 
-  const Capabilities._values(this.startTls, this.smtpUtf8, this.authPlain, this.authLogin,
-      this.authXoauth2, this.chunking, this.binaryMime, this.all);
+  const Capabilities._values(
+    this.startTls,
+    this.smtpUtf8,
+    this.authPlain,
+    this.authLogin,
+    this.authXoauth2,
+    this.chunking,
+    this.binaryMime,
+    this.all,
+  );
 
   /// Returns a copy where [smtpUtf8] and [binaryMime] are only enabled if they
   /// are supported by the server and requested by the arguments.
   Capabilities restrict({bool smtpUtf8 = true, bool binaryMime = true}) => Capabilities._values(
-      startTls,
-      this.smtpUtf8 && smtpUtf8,
-      authPlain,
-      authLogin,
-      authXoauth2,
-      chunking,
-      this.binaryMime && binaryMime,
-      all);
+    startTls,
+    this.smtpUtf8 && smtpUtf8,
+    authPlain,
+    authLogin,
+    authXoauth2,
+    chunking,
+    this.binaryMime && binaryMime,
+    all,
+  );
 
   factory Capabilities.fromResponse(Iterable<String> ehloMessage) {
     final capabilities = List<String>.unmodifiable(ehloMessage.map((m) => m.toUpperCase()));
@@ -85,6 +103,14 @@ class Capabilities {
 
     // rfc3030 3: BINARYMIME may only be used together with CHUNKING (BDAT).
     return Capabilities._values(
-        startTls, smtpUtf8, plain, login, xoauth2, chunking, binaryMime && chunking, capabilities);
+      startTls,
+      smtpUtf8,
+      plain,
+      login,
+      xoauth2,
+      chunking,
+      binaryMime && chunking,
+      capabilities,
+    );
   }
 }

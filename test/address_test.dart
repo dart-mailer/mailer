@@ -3,10 +3,7 @@ import 'package:mailer/src/core/address.dart';
 
 void main() {
   final parseMailboxesCases = [
-    {
-      'test': '',
-      'values': <Address>[],
-    },
+    {'test': '', 'values': <Address>[]},
     {
       'test': '  bob@example.com  ',
       'values': [Address('bob@example.com', '')],
