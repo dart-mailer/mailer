@@ -452,6 +452,12 @@ void main() {
           contains('INVALID_HEADER'));
     });
 
+    test('rejects line breaks in the subject and in display names', () {
+      expect(codes(message()..subject = 'a\nb'), ['INVALID_HEADER']);
+      expect(codes(message()..recipients = [const Address('bob@example.com', 'Bob\nSmith')]),
+          ['INVALID_HEADER']);
+    });
+
     test('rejects invalid header names', () {
       expect(codes(message()..headers['x-original\r\nx-injected'] = 'yes'),
           contains('INVALID_HEADER'));
