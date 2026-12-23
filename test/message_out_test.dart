@@ -63,6 +63,37 @@ void main() {
   // Logger.root.onRecord.listen((LogRecord rec) =>
   //     print('${rec.level.name}: ${rec.time}: ${rec.message}'));
 
+  group('message-id', () {
+    Message message(String from) => Message()
+      ..from = from
+      ..recipients.add('recipient@example.com')
+      ..text = 'hello';
+
+    Future<String> messageId(Message message) async {
+      final rendered =
+          await MimeMessage(message).data(capabilitiesForTesting()).transform(utf8.decoder).join();
+      return RegExp('message-id: (.*)\r\n').allMatches(rendered).single.group(1)!;
+    }
+
+    test('is unique and uses the domain of the sender', () async {
+      final m = message('sender@müller.example');
+      final ids = {await messageId(m), await messageId(m)};
+      expect(ids, hasLength(2));
+      expect(ids, everyElement(matches(r'^<[0-9a-f]{32}@xn--mller-kva\.example>$')));
+    });
+
+    for (final from in ['Group:;', 'bob@[127.0.0.1]', 'bob@example.com (Support)', 'bob']) {
+      test('is valid if the sender is $from', () async {
+        expect(await messageId(message(from)), matches(r'^<[0-9a-f]{32}@localhost>$'));
+      });
+    }
+
+    test('can be replaced', () async {
+      final m = message('sender@example.com')..headers['Message-ID'] = '<my-id@example.com>';
+      expect(await messageId(m), '<my-id@example.com>');
+    });
+  });
+
   for (var testCase in testCases) {
     // If we have a StreamAttachment we can't send the same message twice.
     // In this case the testCase is a function which generates a `MessageTest`
@@ -86,6 +117,23 @@ void main() {
             completion(equals(true)),
             reason: '${tcWithoutUtf8.name} (smtpUtf8 false)'));
   }
+
+  test('boundaries are valid, unique and not based on the time', () async {
+    final boundaries = <String>{};
+    for (var i = 0; i < 100; i++) {
+      final message = Message()
+        ..from = 'sender@example.com'
+        ..recipients.add('recipient@example.com')
+        ..text = 'text'
+        ..html = 'html';
+      final rendered =
+          await MimeMessage(message).data(capabilitiesForTesting()).transform(utf8.decoder).join();
+      boundaries.add(RegExp('boundary="(.*)"').firstMatch(rendered)!.group(1)!);
+    }
+    expect(boundaries, hasLength(100));
+    // rfc2046 5.1.1: at most 70 characters.
+    expect(boundaries, everyElement(matches(RegExp(r'^mailer-\?=_[A-Za-z0-9_-]{24}$'))));
+  });
 
   group('header injection', () {
     Message message() => Message()

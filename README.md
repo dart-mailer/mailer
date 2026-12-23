@@ -86,6 +86,11 @@ void main() async {
 }
 ```
 
+If the server rejects one of the recipients, nobody receives the message and `send` throws an exception.
+Use `send(message, smtpServer, allowRejectedRecipients: true)` to send it to the others instead.
+`sendReport.rejectedRecipients` then contains the rejected addresses.
+If all recipients are rejected, `send` still throws an exception.
+
 ### Advanced Usage
 
 #### Attachments and Inline Images
@@ -116,7 +121,7 @@ The library validates addresses before sending. By default, it uses a simple che
 
 **Validating user input (recommended):**
 ```dart
-import 'package:mailer/src/core/address_validator.dart';
+import 'package:mailer/mailer.dart';
 
 final validator = PracticalAddressValidator();
 final address = Address('test@example.com');
@@ -147,6 +152,8 @@ await connection.send(message2);
 
 await connection.close();
 ```
+
+If the server closes the connection because it was idle, the next message is sent on a new one.
 
 Like `send`, `PersistentConnection.send` validates every message and throws a
 `SmtpMessageValidationException` if it is invalid.

@@ -2,15 +2,20 @@ import 'dart:async';
 import 'dart:convert' as convert;
 import 'dart:io';
 
+import 'package:logging/logging.dart';
+
 import '../../smtp_server.dart';
 
 import '../core/message.dart';
+import '../core/send_report.dart';
 import 'capabilities.dart';
 import 'connection.dart';
 import 'exceptions.dart';
 import '../mime/mime.dart';
 import 'buffering_stream_transformer.dart';
 import 'smtp_path.dart';
+
+final _logger = Logger('smtp_client');
 
 /// Returns if ehlo was successful.
 Future<bool> _doEhlo(Connection c, String clientName) async {
@@ -63,16 +68,15 @@ Future<ServerResponse> _doAuthLogin(Connection c) async {
   var username = c.server.username!;
   var password = c.server.password!;
 
-  // 'Username:' in base64 is: VXN...
-  await c.send('AUTH LOGIN', acceptedRespCodes: ['334'], expect: 'VXNlcm5hbWU6');
-  // 'Password:' in base64 is: UGF...
-  await c.send(convert.base64.encode(username.codeUnits),
-      acceptedRespCodes: ['334'], expect: 'UGFzc3dvcmQ6', private: true);
-  var loginResp =
-      await c.send(convert.base64.encode(password.codeUnits), acceptedRespCodes: [], private: true);
+  await c.send('AUTH LOGIN', acceptedRespCodes: ['334']);
+  await c.send(_encodeCredential(username), acceptedRespCodes: ['334'], private: true);
+  var loginResp = await c.send(_encodeCredential(password), acceptedRespCodes: [], private: true);
 
   return loginResp!;
 }
+
+// AUTH LOGIN doesn't define a charset. Use UTF-8, like AUTH PLAIN (rfc4616).
+String _encodeCredential(String value) => convert.base64.encode(convert.utf8.encode(value));
 
 Future<ServerResponse> _doAuthPlain(Connection c) async {
   var digest = _getPlainDigest(c.server.username!, c.server.password!);
@@ -154,20 +158,27 @@ Future<Connection> connect(SmtpServer smtpServer, Duration? timeout) async {
     // Authenticate
     await _doAuthentication(c);
     return c;
-  } catch (e) {
-    await c.close();
+  } catch (_) {
+    await c.abort();
     rethrow;
   }
 }
 
+/// Sends QUIT and closes the connection.
+///
+/// Never throws: When we get here the server has already accepted or rejected
+/// the message, and a connection which can't be closed cleanly (e.g. because
+/// the server closed it first) doesn't change that.
 Future<void> close(Connection? connection) async {
   if (connection == null) {
     return;
   }
   try {
     await connection.send('QUIT', waitForResponse: false);
-  } finally {
-    await connection.close();
+    await connection.close().timeout(connection.timeout);
+  } catch (e) {
+    _logger.fine('Ignoring error while closing the connection: $e');
+    await connection.abort();
   }
 }
 
@@ -175,12 +186,17 @@ Future<void> close(Connection? connection) async {
 /// The message should be validated before passing it to this function.
 /// This function does not close the connection [c].
 ///
+/// If [allowRejectedRecipients] is true and the server only rejects some
+/// recipients, the message is sent to the others, and the rejected ones are
+/// returned. Otherwise an exception is thrown.
+///
 /// Throws following exceptions:
 /// [SmtpClientAuthenticationException],
 /// [SmtpClientCommunicationException],
 /// [SmtpUnsecureException],
 /// [SocketException],
-Future<void> sendSingleMessage(Message? message, Connection c, Duration? timeout) async {
+Future<List<RejectedRecipient>> sendSingleMessage(Message? message, Connection c, Duration? timeout,
+    {bool allowRejectedRecipients = false}) async {
   var irMessage = MimeMessage(message);
   // Validate every path before issuing even the first envelope command.
   final envelopeFrom = smtpPath(irMessage.envelopeFrom, allowNull: true);
@@ -196,12 +212,32 @@ Future<void> sendSingleMessage(Message? message, Connection c, Duration? timeout
   // 'From: ' header!)
   var smtpUtf8 = capabilities.smtpUtf8;
   var binaryMime = capabilities.binaryMime && capabilities.chunking;
+  c.transactionStarted = false;
   await c.send('MAIL FROM:$envelopeFrom${smtpUtf8 ? ' SMTPUTF8' : ''}'
       '${binaryMime ? ' BODY=BINARYMIME' : ''}');
+  c.transactionStarted = true;
 
   // Give the server all recipients.
-  // TODO what if only one address fails?
-  await Future.forEach(envelopeTos, (String recipient) => c.send('RCPT TO:$recipient'));
+  final rejected = <RejectedRecipient>[];
+  for (final path in envelopeTos) {
+    final response = (await c.send('RCPT TO:$path',
+        acceptedRespCodes: allowRejectedRecipients ? null : const ['2']))!;
+    if (response.responseCode.startsWith('2')) continue;
+
+    final recipient = RejectedRecipient(path.substring(1, path.length - 1), response.responseCode,
+        response.responseLines.join('\n'));
+    // rfc5321 3.8: The server is closing the connection.
+    if (response.responseCode == '421') {
+      throw SmtpClientCommunicationException('The server closed the connection:\n$recipient',
+          responseCode: response.responseCode);
+    }
+    _logger.warning('The server rejected a recipient: $recipient');
+    rejected.add(recipient);
+  }
+  if (rejected.length == envelopeTos.length) {
+    throw SmtpClientCommunicationException(
+        'The server rejected all recipients:\n${rejected.join('\n')}');
+  }
 
   // Finally send the actual mail.
   if (capabilities.chunking) {
@@ -219,4 +255,5 @@ Future<void> sendSingleMessage(Message? message, Connection c, Duration? timeout
     await c.sendStream(irMessage.data(capabilities));
     await c.send('.', acceptedRespCodes: ['2', '3']);
   }
+  return rejected;
 }

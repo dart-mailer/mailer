@@ -23,6 +23,9 @@ import 'attachment.dart';
 /// The `From:`, `To:`, `Cc:` and `Subject:` headers are build from the
 /// corresponding fields, unless a [headers] entry exists.
 ///
+/// A new `Message-ID:` header is generated every time the message is sent,
+/// unless [headers] contains `message-id`.
+///
 /// See [Attachment] for how to reference inline-attachments.
 class Message {
   String? envelopeFrom;

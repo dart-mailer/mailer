@@ -32,6 +32,33 @@ void main() {
       'values': [Address('bob@example.com', r'Example, Robert "Bob" J.')],
     },
     {
+      'test': r'"john, \"doe\""@example.com, jim@example.com',
+      'values': [Address(r'"john, \"doe\""@example.com', ''), Address('jim@example.com', '')],
+    },
+    {
+      'test': r'John <"john, \"> doe"@example.com>',
+      'values': [Address(r'"john, \"> doe"@example.com', 'John')],
+    },
+    {
+      'test': '"Example, Bob" J. <bob@example.com>, Bob "The Builder" <bob2@example.com>',
+      'values': [
+        Address('bob@example.com', 'Example, Bob J.'),
+        Address('bob2@example.com', 'Bob The Builder'),
+      ],
+    },
+    {
+      'test': 'bob@example.com, , ',
+      'values': [Address('bob@example.com', '')],
+    },
+    {
+      'test': ' <bob@example.com> Bob, "Jim" jim@example.com',
+      'values': [Address('bob@example.com', 'Bob'), Address('jim@example.com', 'Jim')],
+    },
+    {
+      'test': r'bob@example.com, "unclosed <jim@example.com>\',
+      'values': [Address('bob@example.com', '')],
+    },
+    {
       'test': 'bob@example.com,jim@example.com',
       'values': [Address('bob@example.com', ''), Address('jim@example.com', '')],
     },

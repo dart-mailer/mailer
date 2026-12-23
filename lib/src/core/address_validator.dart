@@ -93,6 +93,9 @@ class StrictAddressValidator implements AddressValidator {
   }
 }
 
+final _foldingLineBreak = RegExp(r'\r\n(?=[ \t])');
+final _invalidControls = RegExp(r'[\x00-\x08\x0A-\x1F\x7F]');
+
 class _AddressParser {
   final String text;
   final bool allowQuotedString;
@@ -110,6 +113,11 @@ class _AddressParser {
   });
 
   void validate() {
+    // rfc5322 3.2.2: a line break is only allowed as folding whitespace, i.e.
+    // if it is followed by a space or tab.
+    if (_invalidControls.hasMatch(text.replaceAll(_foldingLineBreak, ''))) {
+      throw FormatException('Control character in address');
+    }
     _parseAddrSpec();
     if (_index < text.length) {
       throw FormatException('Unexpected characters at end of address');

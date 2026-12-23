@@ -1,3 +1,40 @@
+## 7.4.0
+* Sending:
+  - Throw if an attachment can't be read (#286).
+    Previously the message was sent with an empty or truncated attachment, and `send` reported success.
+  - Don't throw if the server has accepted the message and only closing the connection fails (#285).
+    Callers which retried sent the message twice. The response of the server is also no longer hidden
+    if it rejects a message and closes the connection.
+  - Apply `timeout` to the TLS handshake and to sending the message data (#294).
+    Previously a stalled server could block `send` forever. The timeout applies to every 64 KiB, not to
+    the whole message.
+  - Add the parameter `allowRejectedRecipients` to `send` and `PersistentConnection.send` (#297).
+    If set, the message is sent even if the server rejects some recipients, and
+    `SendReport.rejectedRecipients` contains the rejected ones. The default is `false`.
+  - Add a `Message-ID` header, unless `headers` contains one (#295).
+* `PersistentConnection`:
+  - Reconnect if the server has closed the idle connection (#298).
+  - Throw if `send` is called after `close`, instead of opening a new connection which is never closed.
+    `close` can be called more than once (#291).
+* Authentication and server responses (#287):
+  - Send credentials as UTF-8 with `AUTH LOGIN`, like with `AUTH PLAIN`. Previously they were sent as
+    Latin-1, and other characters threw an `ArgumentError`.
+  - Accept responses which are not valid UTF-8.
+  - Only read capabilities from keywords, not from the domain of the server, and use all `AUTH` lines.
+* Add `SmtpClientCommunicationException.responseCode` (#298).
+* Report a missing `from` as `FROM_ADDRESS` instead of throwing a `TypeError` (#288).
+* `parseMailboxes`: Fix quoted local parts (`"john doe"@example.com`), names which are only partially
+  quoted, and empty addresses after a trailing comma (#289).
+* Performance: Encode attachments about 14 times faster, and don't read them into memory if the
+  connection is slow (#286).
+* Security / Hardening:
+  - `StrictAddressValidator` rejects control characters, and line breaks which are not folding
+    whitespace (#289). Sending was not affected.
+  - Use random MIME boundaries. They were predictable, which only matters with `useBinaryMime` (#290).
+  - Replace control characters when logging validation problems (#288).
+  - Document the risks of `allowInsecure` and `ignoreBadCertificate`, and add a security policy (#293).
+* Don't include screenshots and RFCs in the package (#293).
+
 ## 7.3.1
 * Security / Hardening:
   - Quote display names containing any RFC 5322 special character (`< > ( ) [ ] : ; @ \ , . "`),

@@ -62,6 +62,7 @@ class Address {
 
 final _commaCodeUnit = ','.codeUnitAt(0);
 final _quoteCodeUnit = '"'.codeUnitAt(0);
+final _atCodeUnit = '@'.codeUnitAt(0);
 final _openAngleBracket = '<'.codeUnitAt(0);
 final _closeAngleBracket = '>'.codeUnitAt(0);
 final _backslashCodeUnit = r'\'.codeUnitAt(0);
@@ -70,46 +71,55 @@ final _backslashCodeUnit = r'\'.codeUnitAt(0);
 /// Does not handle rfc5322 comments.
 List<Address> parseMailboxes(String addresses) {
   var result = <Address>[];
-  var inQuote = false;
   var inAngleBrackets = false;
+  var hadAngleBrackets = false;
   var nameOrEmail = <int>[];
   var email = <int>[];
   var name = <int>[];
+  // Quoted and unquoted text in front of the angle brackets.
+  var phrase = <int>[];
 
   void addAddress() {
-    if (nameOrEmail.isNotEmpty) {
-      if (email.isEmpty) {
-        email.addAll(nameOrEmail);
-      } else if (name.isEmpty) {
-        name.addAll(nameOrEmail);
-      }
+    String text(List<int> codeUnits) => String.fromCharCodes(codeUnits).trim();
+
+    if (email.isEmpty) {
+      email = nameOrEmail;
+    } else if (name.isEmpty) {
+      name = nameOrEmail;
+    } else if (text(phrase).isNotEmpty) {
+      name = phrase;
     }
 
-    if (email.isNotEmpty) {
-      result.add(Address(String.fromCharCodes(email).trim(), String.fromCharCodes(name).trim()));
-    }
+    if (text(email).isNotEmpty) result.add(Address(text(email), text(name)));
 
-    email.clear();
-    name.clear();
-    nameOrEmail.clear();
+    email = [];
+    name = [];
+    nameOrEmail = [];
+    phrase = [];
     inAngleBrackets = false;
-    inQuote = false;
+    hadAngleBrackets = false;
   }
 
   var codeUnits = addresses.codeUnits;
   for (var p = 0; p < codeUnits.length; p++) {
     var c = codeUnits[p];
-    if (inQuote) {
-      if (c == _quoteCodeUnit) {
-        inQuote = false;
-      } else if (c == _backslashCodeUnit) {
+    if (c == _quoteCodeUnit) {
+      final start = p;
+      final content = <int>[];
+      for (p++; p < codeUnits.length && codeUnits[p] != _quoteCodeUnit; p++) {
         // Handle \ escape - \" inside of quotes
-        ++p;
-        if (p < codeUnits.length) {
-          name.add(codeUnits[p]);
-        }
+        if (codeUnits[p] == _backslashCodeUnit && ++p >= codeUnits.length) break;
+        content.add(codeUnits[p]);
+      }
+      // p is now the position of the closing quote.
+      final isLocalPart = p + 1 < codeUnits.length && codeUnits[p + 1] == _atCodeUnit;
+      if (inAngleBrackets || isLocalPart) {
+        // The quotes are part of the address: "john doe"@example.com
+        final quoted = codeUnits.sublist(start, p < codeUnits.length ? p + 1 : p);
+        (inAngleBrackets ? email : nameOrEmail).addAll(quoted);
       } else {
-        name.add(c);
+        name.addAll(content);
+        if (!hadAngleBrackets) phrase.addAll(content);
       }
     } else if (inAngleBrackets) {
       if (c == _closeAngleBracket) {
@@ -119,12 +129,12 @@ List<Address> parseMailboxes(String addresses) {
       }
     } else if (c == _commaCodeUnit) {
       addAddress();
-    } else if (c == _quoteCodeUnit) {
-      inQuote = true;
     } else if (c == _openAngleBracket) {
       inAngleBrackets = true;
+      hadAngleBrackets = true;
     } else {
       nameOrEmail.add(c);
+      if (!hadAngleBrackets) phrase.add(c);
     }
   }
 

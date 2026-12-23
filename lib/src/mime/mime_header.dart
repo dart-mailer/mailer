@@ -259,6 +259,21 @@ class DateHeader extends Header {
       '$_name: ${_dateFormat.format(_dateTime.toUtc())}$eol';
 }
 
+final _messageIdRandom = Random.secure();
+final _domainSuffix = RegExp(r'@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)$');
+
+/// Builds a unique message identifier (rfc5322 3.6.4).
+///
+/// The right side is the domain of the sender. The name of this computer would
+/// also be possible, but doesn't concern the recipients.
+String _buildMessageId(Address from) {
+  final domain = _domainSuffix.firstMatch(from.encodedAddress)?.group(1) ?? 'localhost';
+  final id =
+      List.generate(16, (_) => _messageIdRandom.nextInt(256).toRadixString(16).padLeft(2, '0'))
+          .join();
+  return '<$id@$domain>';
+}
+
 Iterable<Header> _buildHeaders(Message message) {
   const noCustom = ['content-type', 'mime-version'];
 
@@ -314,6 +329,10 @@ Iterable<Header> _buildHeaders(Message message) {
         message.headers['date'] is DateTime
             ? message.headers['date'] as DateTime
             : DateTime.now()));
+  }
+
+  if (!msgHeaderNames.contains('message-id')) {
+    headers.add(TextHeader('message-id', _buildMessageId(message.fromAsAddress)));
   }
 
   if (!msgHeaderNames.contains('x-mailer')) {
