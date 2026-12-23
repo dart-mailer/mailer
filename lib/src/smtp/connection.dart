@@ -39,6 +39,9 @@ class Connection {
 
   late Capabilities capabilities;
 
+  /// Whether the server has accepted `MAIL FROM` of the current message.
+  bool transactionStarted = false;
+
   // Done with close function.
   // ignore: close_sinks
   Socket? _socket;
@@ -138,7 +141,7 @@ class Connection {
           'response did not start with any of: $acceptedRespCodes.';
       msg += '\nResponse from server: $mString';
       _logger.warning(msg);
-      throw SmtpClientCommunicationException(msg);
+      throw SmtpClientCommunicationException(msg, responseCode: responseCode);
     }
 
     return ServerResponse(responseCode, messages);

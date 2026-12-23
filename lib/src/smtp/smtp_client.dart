@@ -207,8 +207,10 @@ Future<void> sendSingleMessage(Message? message, Connection c, Duration? timeout
   // 'From: ' header!)
   var smtpUtf8 = capabilities.smtpUtf8;
   var binaryMime = capabilities.binaryMime && capabilities.chunking;
+  c.transactionStarted = false;
   await c.send('MAIL FROM:$envelopeFrom${smtpUtf8 ? ' SMTPUTF8' : ''}'
       '${binaryMime ? ' BODY=BINARYMIME' : ''}');
+  c.transactionStarted = true;
 
   // Give the server all recipients.
   // TODO what if only one address fails?
